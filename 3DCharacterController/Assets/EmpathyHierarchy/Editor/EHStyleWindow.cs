@@ -304,7 +304,7 @@ namespace EmpathyHierarchy
             Push();
         }
 
-        static int PaletteSlotOf(Color c)
+        internal static int PaletteSlotOf(Color c)
         {
             var p = Presets;
             for (int i = 0; i < p.Length; i++) if (Approximately(p[i], c)) return i;
@@ -365,21 +365,37 @@ namespace EmpathyHierarchy
         /// Turns the current look into a custom rule (by the object's notable component, else its name),
         /// removes the targets' own styles so the rule shows, and opens the Rules window on it.
         /// </summary>
+        /// <summary>
+        /// Opens the small Make Rule pop-up next to this window (this one stays open).
+        /// Cancel closes only the pop-up; Add closes both (see <see cref="FinishWithRule"/>).
+        /// </summary>
         void MakeRule()
         {
             var go = _targets[0];
-            var rule = EHRules.NewRuleFor(go, _draft);
-            rule.paletteSlot = PaletteSlotOf(_draft.color);
-            rule.paletteSlot2 = PaletteSlotOf(_draft.color2);
-            Undo.RevertAllDownToGroup(_undoGroup);
-            EHStore.Clear(_targets);
-            // goes into the set in use, so it takes effect right away
-            rule.group = EHRules.instance.activeSet;
-            EHRules.instance.ListOf(rule.group).Insert(0, rule);
-            EHRules.MarkChanged();
-            _done = true;
-            Close();
-            EHRulesWindow.Open(rule);
+            EHMakeRuleWindow.Open(this, go, (GameObject[])_targets.Clone(), _draft.Clone());
+        }
+
+        /// <summary>
+        /// After Make Rule's Add. If the rule shows right away (set in use), the objects drop their own look so the
+        /// rule takes over (it looks the same); otherwise they keep this look. Then the window closes.
+        /// </summary>
+        internal void FinishWithRule(bool ruleShows)
+        {
+            if (_done) return;
+            if (ruleShows)
+            {
+                Undo.RevertAllDownToGroup(_undoGroup);
+                EHStore.Clear(_targets);
+                _done = true;
+                Close();
+            }
+            else Apply();
+        }
+
+        /// <summary>A click outside both windows: closes like a click outside this one.</summary>
+        internal void CloseFromPopup()
+        {
+            if (!_done) Apply();
         }
 
         /// <summary>Drops the targets' own style so the matching rule shows again.</summary>
@@ -410,6 +426,7 @@ namespace EmpathyHierarchy
                 if (this == null || _done) return;
                 var f = focusedWindow;
                 if (f == null || f == this) return; // nothing took focus (e.g. a file dialog) or came back
+                if (f is EHMakeRuleWindow) return;    // its own Make Rule pop-up (that one decides)
                 var type = f.GetType().Name;
                 if (type == "ColorPicker" || type == "PopupWindow" || type == "ObjectSelector"
                     || type.Contains("Dropdown") || type.Contains("Tooltip")) return;
@@ -717,7 +734,7 @@ namespace EmpathyHierarchy
             }
             if (_targets.Length > 0 &&
                 Segment(new Rect(Pad + 96f, fy, 96f, 32f), "Make Rule", false, true,
-                    "Make a rule from this look: objects like this one (same component, or same name) get it automatically.\nOpens the Rules window to fine-tune it."))
+                    "Make a rule from this look: objects like this one (same name, or same component) get it automatically.\nChoose the name / components and where it goes in a small pop-up."))
             { MakeRule(); GUIUtility.ExitGUI(); }
             if (Segment(new Rect(Pad + fw - 196f, fy, 90f, 32f), "Cancel", false, true)) { Cancel(); GUIUtility.ExitGUI(); }
             if (Segment(new Rect(Pad + fw - 100f, fy, 100f, 32f), "Apply", true, true)) { Apply(); GUIUtility.ExitGUI(); }
@@ -1311,11 +1328,6 @@ namespace EmpathyHierarchy
             return string.Join(", ", parts);
         }
 
-        static readonly HashSet<string> CommonComponents = new HashSet<string>
-        {
-            "Transform", "RectTransform", "MeshFilter", "MeshRenderer", "SkinnedMeshRenderer", "CanvasRenderer",
-            "BoxCollider", "SphereCollider", "CapsuleCollider", "MeshCollider", "Rigidbody", "LODGroup"
-        };
 
         void AddSelectedComponents()
         {
@@ -1328,7 +1340,7 @@ namespace EmpathyHierarchy
             {
                 if (c == null) continue;
                 var n = c.GetType().Name;
-                if (CommonComponents.Contains(n) || have.Contains(n)) continue;
+                if (EHRules.CommonComponents.Contains(n) || have.Contains(n)) continue;
                 have.Add(n);
             }
             _rule.components = string.Join(", ", have);

@@ -1,5 +1,7 @@
 # Empathy Hierarchy
 
+[한국어](README_KO.md)
+
 A Hierarchy that reads at a glance: colored rows by rule, bookmarks, a scene selector and a memo desk with pictures.
 Editor-only. Nothing is added to your scenes or builds.
 
@@ -36,7 +38,12 @@ Only one set is in use at a time. Every rule can match a name **or** a component
 - Match all · icon only
 - Match all · own tint
 
-**Make Rule** in the Edit Style window turns an object's look into a rule.
+Drag a rule (or its ⋮⋮ handle) to reorder; the top rule wins. Right-click a rule to move it to the top or bottom.
+
+**Make Rule** in the Edit Style window turns an object's look into a rule. A small pop-up beside it lets you pick:
+- The rule name
+- The name and / or the components to match (the object's own script is picked first)
+- Which sets to add the rule to
 
 ### Edit Style (Alt + E)
 Per-object color, gradient, fill (Soft / Solid / Outline), bold, icon (Default / Auto / any built-in or project icon) and "color the children too".
@@ -144,6 +151,20 @@ Scenes, prefabs and builds are never modified.
 
 - **Tools > Empathy Hierarchy > Help > Create Diagnostics Report** writes `Logs/EmpathyHierarchy/hierarchy_diag.txt`. Please attach it when reporting a problem.
 - **Tools > Empathy Hierarchy > Use New Hierarchy…** explains how to switch to the new Hierarchy (Unity 6.5+).
+
+## FAQ
+
+**A warning like "Problem detected while opening the Scene file" or "Missing Prefab" mentions EHScenePopup.cs.**
+The scene itself refers to a prefab that is no longer in the project. Unity prints this whenever that scene opens.
+EHScenePopup.cs only shows up because the Scene Selector opened the scene; opening it from the Project window prints the same warning.
+To fix it, open the scene, find the red "Missing Prefab" object in the Hierarchy, then delete it or re-import the missing asset, and save the scene.
+
+**A small icon appears on some rows next to the tag / layer chips (for example a Cinemachine icon on the Main Camera).**
+Another package draws it. Cinemachine marks objects with a Cinemachine Brain, for example.
+You can turn it off in that package's settings: **Edit > Preferences > Cinemachine**.
+
+**The colors look off in the Light Editor theme.**
+The Dark theme is recommended. The tool's own windows keep their dark look; Unity's window frames follow the Editor theme.
 
 ## Uninstall
 

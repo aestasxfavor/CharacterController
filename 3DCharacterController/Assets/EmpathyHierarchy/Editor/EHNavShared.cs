@@ -44,7 +44,8 @@ namespace EmpathyHierarchy
 
         public bool Apply(GameObject go)
         {
-            if (_on) Undo();
+            // switching straight to another bookmark: fold back, but don't deselect (the new one gets selected)
+            if (_on) Undo(deselect: go == null);
             if (go == null) return false;
 
             _snapshot = EHLegacyHierarchy.Snapshot();
@@ -58,13 +59,13 @@ namespace EmpathyHierarchy
             return true;
         }
 
-        void Undo()
+        void Undo(bool deselect)
         {
             _on = false;
             if (!EHLegacyHierarchy.Restore(_snapshot) && _target != null)
                 EHLegacyHierarchy.SetExpanded(_target, false, true); // fallback: fold what we opened
             // deselect what the bookmark selected (unless the user picked something else meanwhile)
-            if (_target != null && Selection.activeGameObject == _target) Deselect();
+            if (deselect && _target != null && Selection.activeGameObject == _target) Deselect();
             _snapshot = null;
             _target = null;
         }
@@ -152,10 +153,22 @@ namespace EmpathyHierarchy
         /// Deselects now and once more after the Hierarchy has re-rooted: the new Hierarchy re-applies its own
         /// row selection when the view changes, which would otherwise select the object again.
         /// </summary>
+        /// <summary>
+        /// Clears the selection; once more a moment later only if the Hierarchy brought the same objects back.
+        /// Never clears something chosen in between (a quick click on another bookmark / row).
+        /// </summary>
         internal static void ClearSelection()
         {
+            var was = Selection.objects;
             Selection.objects = Nothing;
-            EditorApplication.delayCall += () => Selection.objects = Nothing;
+            EditorApplication.delayCall += () =>
+            {
+                var now = Selection.objects;
+                if (now.Length == 0) return;
+                if (now.Length != was.Length) return;
+                for (int i = 0; i < now.Length; i++) if (now[i] != was[i]) return;
+                Selection.objects = Nothing;
+            };
         }
 
 
@@ -1101,9 +1114,11 @@ namespace EmpathyHierarchy
                 _dragWidth = layout.width;
                 // the chip leaves its spot (the ghost shows where it goes), so it never drops onto itself
                 _bar.ShowGhost(_bar.InsertIndex(e.position), EHCache.Name(_go), _dragWidth);
+                FloatBegin();
                 style.display = DisplayStyle.None;
             }
             if (!_dragging) return;
+            FloatMove(e.position);
             var area = _bar.DragArea ?? _bar;
             if (!area.worldBound.Contains(e.position))
             {
@@ -1113,12 +1128,61 @@ namespace EmpathyHierarchy
             _bar.ShowGhost(_bar.InsertIndex(e.position), EHCache.Name(_go), _dragWidth);
         }
 
+        // ---- a copy of the chip that follows the pointer while it is dragged (like the Rules window's rows)
+        VisualElement _float;
+        Vector2 _grab;
+
+        void FloatBegin()
+        {
+            var root = panel?.visualTree;
+            if (root == null) return;
+            var wb = worldBound;
+            _grab = _downPos - wb.position;
+            _float = new VisualElement { pickingMode = PickingMode.Ignore };
+            EHNavBar.StyleChip(_float);
+            _float.style.position = Position.Absolute;
+            _float.style.width = wb.width;
+            _float.style.paddingLeft = 7;
+            _float.style.opacity = 0.92f;
+            foreach (var child in Children())
+                if (child is Image img)
+                {
+                    var copy = new Image { image = img.image, tintColor = img.tintColor, scaleMode = ScaleMode.ScaleToFit, pickingMode = PickingMode.Ignore };
+                    copy.style.width = EHNavBar.ChipH - 8f; copy.style.height = EHNavBar.ChipH - 8f; copy.style.marginRight = 5;
+                    copy.style.flexShrink = 0;
+                    _float.Add(copy);
+                    break;
+                }
+            var label = new Label(EHCache.Name(_go)) { pickingMode = PickingMode.Ignore };
+            EHNavBar.StyleChipLabel(label);
+            _float.Add(label);
+            EHNavBar.PaintBookmark(_float, label, _fill, _on, true);
+            EHNavBar.SetBorder(_float, EHTheme.Point, 1.5f);
+            root.Add(_float);
+            FloatMove(_downPos);
+        }
+
+        void FloatMove(Vector2 pointer)
+        {
+            if (_float?.parent == null) return;
+            var p = _float.parent.WorldToLocal(pointer - _grab);
+            _float.style.left = p.x;
+            _float.style.top = p.y;
+        }
+
+        void FloatEnd()
+        {
+            _float?.RemoveFromHierarchy();
+            _float = null;
+        }
+
         /// <summary>Left the bookmarks: continue as a normal Unity drag of the object (Memo Desk, object fields, Hierarchy…).</summary>
         void StartExternalDrag()
         {
             if (this.HasPointerCapture(_pointerId)) this.ReleasePointer(_pointerId);
             _pressed = false;
             _dragging = false;
+            FloatEnd();
             _bar.Reordering = false;
             _bar.DraggedChip = null;
             _bar.HideGhost();
@@ -1137,6 +1201,7 @@ namespace EmpathyHierarchy
             if (_dragging)
             {
                 _dragging = false;
+                FloatEnd();
                 _bar.Reordering = false;
                 _bar.EndChipDrag(this, e.position); // stays hidden; the rebuild replaces it
                 _bar.DraggedChip = null;

@@ -206,6 +206,24 @@ namespace EmpathyHierarchy
 
         internal static readonly char[] Symbols = " -=/_*#~.|[](){}<>:".ToCharArray();
 
+        /// <summary>Components almost every object has: left out when a rule is made from an object.</summary>
+        internal static readonly HashSet<string> CommonComponents = new HashSet<string>
+        {
+            "Transform", "RectTransform", "MeshFilter", "MeshRenderer", "SkinnedMeshRenderer", "CanvasRenderer",
+            "BoxCollider", "SphereCollider", "CapsuleCollider", "MeshCollider", "Rigidbody", "LODGroup",
+            // render pipeline companions added automatically next to lights / cameras / probes
+            "UniversalAdditionalLightData", "UniversalAdditionalCameraData",
+            "HDAdditionalLightData", "HDAdditionalCameraData", "HDAdditionalReflectionData"
+        };
+
+        /// <summary>A script of the project itself (not Unity's or a Unity package's).</summary>
+        internal static bool IsOwnScript(Component c)
+        {
+            if (!(c is MonoBehaviour)) return false;
+            var ns = c.GetType().Namespace ?? "";
+            return !(ns.StartsWith("UnityEngine") || ns.StartsWith("UnityEditor") || ns.StartsWith("Unity.") || ns.StartsWith("TMPro"));
+        }
+
         public static event Action Changed;
 
         // ---- cache: object → winning rule (null = none), cleared on any hierarchy / rule change

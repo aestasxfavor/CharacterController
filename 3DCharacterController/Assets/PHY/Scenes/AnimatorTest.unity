@@ -1656,7 +1656,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1775498730}
   m_Layer: 0
-  m_Name: Memo
+  m_Name: ---MemoManager
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

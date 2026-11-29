@@ -390,7 +390,7 @@ MonoBehaviour:
     enabled: 1
     group: 2
     names: Environment, Level, World, Stage, Terrain, Props, Geometry, Scenery, Background,
-      Foliage
+      Foliage, Map
     nameMatch: 1
     components: 
     paletteSlot: 1

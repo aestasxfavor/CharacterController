@@ -32,3 +32,22 @@ MonoBehaviour:
     twoColumns: 0
     text: 
     text2: 
+  - id: GlobalObjectId_V1-2-192bd100177af7840b02850e335c17cb-4301659692598567666-0
+    name: ParkourPlayer
+    hasColor: 1
+    color: {r: 0.78039217, g: 0.47843137, b: 0.27058825, a: 1}
+    color2: {r: 0.54509807, g: 0.3529412, b: 0.56078434, a: 1}
+    fill: 1
+    gradient: 2
+    bold: 1
+    folded: 0
+    pages:
+    - text: "\uC544\uC8FC \uD601\uBA85\uC801\uC774\uAD6C\uB9CC\n\n\uC6B0\uB9AC \uC790\uAE30
+        \uCCB4\uACE0bbbb"
+      text2: 
+      twoColumns: 0
+      modified: 639315680286813462
+    current: 0
+    twoColumns: 0
+    text: 
+    text2: 

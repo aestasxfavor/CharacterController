@@ -601,6 +601,36 @@ namespace EmpathyHierarchy
             MemoUI.Border(row, editing ? EHTheme.Point : Color.clear, editing ? 1.5f : 0f);
             if (!rule.enabled) row.style.opacity = 0.5f;
 
+            // the row's own gray lights up under the pointer: it can be picked up and dragged
+            Color rowHover = EHDraw.Lighten(rowBg, 0.07f);
+            row.RegisterCallback<PointerEnterEvent>(_ => { if (_drag == null) row.style.backgroundColor = rowHover; });
+            row.RegisterCallback<PointerLeaveEvent>(_ => { if (_drag == null || _drag.row != row) row.style.backgroundColor = rowBg; });
+
+            // right-click: move to the top / bottom without dragging
+            row.RegisterCallback<PointerDownEvent>(e =>
+            {
+                if (e.button != 1) return;
+                e.StopPropagation();
+                var menu = new GenericMenu();
+                if (index > 0) menu.AddItem(new GUIContent("Move to Top"), false, () => Move(list, index, -index));
+                else menu.AddDisabledItem(new GUIContent("Move to Top"));
+                if (index < list.Count - 1) menu.AddItem(new GUIContent("Move to Bottom"), false, () => Move(list, index, list.Count - 1 - index));
+                else menu.AddDisabledItem(new GUIContent("Move to Bottom"));
+                menu.ShowAsContext();
+            });
+
+            // drag handle: shows the rows can be reordered (the bar itself can be dragged too)
+            var grip = new Label("⋮⋮") { name = GripName, tooltip = "Drag to reorder  ·  Right-click: move to top / bottom" };
+            grip.style.width = 12;
+            grip.style.marginLeft = -2; grip.style.marginRight = 4;
+            grip.style.paddingLeft = 0; grip.style.paddingRight = 0;
+            grip.style.fontSize = 10;
+            grip.style.letterSpacing = -3;
+            grip.style.unityTextAlign = TextAnchor.MiddleCenter;
+            grip.style.color = EHDraw.WithAlpha(EHTheme.Dim, 0.8f);
+            grip.style.flexShrink = 0;
+            row.Add(grip);
+
             // on / off
             var dot = new VisualElement { tooltip = rule.enabled ? "On (click to switch off)" : "Off (click to switch on)" };
             dot.style.width = 14; dot.style.height = 14; dot.style.marginRight = 8; dot.style.flexShrink = 0;
@@ -689,14 +719,6 @@ namespace EmpathyHierarchy
             countChip.style.color = count > 0 ? EHTheme.Point : EHTheme.Dim;
             row.Add(countChip);
 
-            var up = MemoUI.SmallButton("▲", "Earlier wins first", () => Move(list, index, -1));
-            up.SetEnabled(index > 0);
-            up.style.paddingLeft = 5; up.style.paddingRight = 5; up.style.marginRight = 2;
-            row.Add(up);
-            var down = MemoUI.SmallButton("▼", "Later", () => Move(list, index, 1));
-            down.SetEnabled(index < list.Count - 1);
-            down.style.paddingLeft = 5; down.style.paddingRight = 5; down.style.marginRight = 4;
-            row.Add(down);
 
             if (_confirmId == rule.id)
             {
@@ -801,6 +823,7 @@ namespace EmpathyHierarchy
         // out of the way, and the row's own slot (outlined) glides to where it will land.
 
         const float RowStep = 33f; // row height 30 + gap 3
+        const string GripName = "eh-rule-grip";
         StyleRule _pressed;
         DragState _drag;
 
@@ -831,7 +854,7 @@ namespace EmpathyHierarchy
             row.RegisterCallback<PointerDownEvent>(e =>
             {
                 // only from the bar or the row's empty space (buttons keep their clicks)
-                armed = e.button == 0 && (e.target == look || e.target == row) && _drag == null;
+                armed = e.button == 0 && (e.target == look || e.target == row || (e.target as VisualElement)?.name == GripName) && _drag == null;
                 start = e.position;
             }, TrickleDown.TrickleDown);
             row.RegisterCallback<PointerMoveEvent>(e =>

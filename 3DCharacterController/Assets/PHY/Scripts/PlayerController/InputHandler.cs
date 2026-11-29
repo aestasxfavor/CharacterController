@@ -13,6 +13,11 @@ public class InputHandler : MonoBehaviour
     public bool JumpPressed { get; private set; }
     public bool IsRunPressed { get; private set; }
 
+    public bool IsSlidePressed { get; private set; }
+
+    // 슬라이드 키를 누른 순간 1회만 true (끝나면 fasle)
+    public bool SlideStarted { get; private set; }
+
     /// <summary>
     /// 이동 입력 상태 저장
     /// </summary>
@@ -41,6 +46,20 @@ public class InputHandler : MonoBehaviour
     }
 
     /// <summary>
+    /// 슬라이드 입력 상태 저장 (누름/뗌 모두 호출됨)
+    /// </summary>
+    public void OnSlide(InputValue value)
+    {
+        Debug.Log($"[Slide] diag v1 OnSlide pressed={value.isPressed}");
+        IsSlidePressed = value.isPressed;
+
+        if (IsSlidePressed)
+        {
+            SlideStarted = true;
+        }
+    }
+
+    /// <summary>
     /// 마우스 Look 입력값 저장
     /// </summary>
     /// <param name="value">마우스 Look 입력값</param>
@@ -55,5 +74,10 @@ public class InputHandler : MonoBehaviour
     public void ResetJumpInput()
     {
         JumpPressed = false;
+    }
+
+    public void ResetSlideInput()
+    {
+        SlideStarted = false;
     }
 }

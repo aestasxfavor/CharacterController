@@ -16,6 +16,8 @@ public class PlayerIdleState : PlayerBaseState
         playerController.PlayerAnimationController.SetMoveInput(false);
         playerController.PlayerAnimationController.SetMotion(PlayerMotion.Locomotion);
 
+        playerController.InputHandler.ResetSlideInput();
+
         Debug.Log("idle enter");
     }
 
