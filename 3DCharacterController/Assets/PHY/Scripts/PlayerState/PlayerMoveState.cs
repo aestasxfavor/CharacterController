@@ -3,7 +3,13 @@ using UnityEngine;
 public class PlayerMoveState : PlayerBaseState
 {
     // 슬라이드 시작 최소 속도
-    private const float SlideMinSpeed = 4f; 
+    private const float SlideMinSpeed = 4f;
+
+    // 이 값보다 가파른 오르막 방향으로는 슬라이드를 시작할 수 없다 (sin 값, 0.1 = 약 5.7도)
+    private const float SlideMaxUphillSlope = 0.1f;
+
+    // 앞쪽 몇 m 지점의 지면이 오르막인지 본다 (슬라이드 Start가 약 2.8m 이동하므로 그 안쪽을 확인)
+    private static readonly float[] SlideAheadCheckDistances = { 1f, 2f, 3f };
 
     public PlayerMoveState(
         PlayerController _playerController,
@@ -89,11 +95,11 @@ public class PlayerMoveState : PlayerBaseState
             playerController.JumpController.IsJumping ||
             speed < SlideMinSpeed)
         {
-            Debug.Log($"[Slide] diag v1 start 실패 input={hasMoveInput} grounded={grounded} speed={speed:F2}");
             return false;
         }
 
-        Debug.Log($"[Slide] diag v1 start speed={speed:F2}");
+        if (IsFacingUphill())
+            return false;
 
         playerStateMachine.ChangeState(
             new PlayerSlideState(
@@ -101,6 +107,36 @@ public class PlayerMoveState : PlayerBaseState
                 playerStateMachine));
 
         return true;
+    }
+
+    /// <summary>
+    /// 이동 입력 방향이 오르막인가. 슬라이드는 입력 방향으로 나가므로 그 방향 기준으로 본다.
+    ///  1) 발밑 지면: 법선과 이동 방향의 내적이 음수이면 오르막이다.
+    ///  2) 앞쪽 지면: 경사로가 바닥을 뚫고 비스듬히 박혀 있으면 경계에서는 발밑이 평지라 1)로는 못 잡는다.
+    ///     그래서 앞쪽 몇 지점의 지면 법선도 확인한다. (낮은 천장 오브젝트 윗면 같은 평평한 곳은 막지 않는다)
+    /// </summary>
+    private bool IsFacingUphill()
+    {
+        GroundDetector gd = playerController.GroundDetector;
+
+        Vector3 dir = playerController.MovementController.GetMoveDirection(
+            playerController.InputHandler.Movement,
+            playerController.CameraTransform);
+
+        if (dir.sqrMagnitude < 0.01f)
+            return false;
+
+        if (gd.HasGroundHit && gd.IsWalkableSlope &&
+            Vector3.Dot(dir, gd.GroundNormal) < -SlideMaxUphillSlope)
+            return true;
+
+        for (int i = 0; i < SlideAheadCheckDistances.Length; i++)
+        {
+            if (gd.IsUphillAhead(dir, SlideAheadCheckDistances[i], SlideMaxUphillSlope))
+                return true;
+        }
+
+        return false;
     }
 
     private bool TryStartParkour()

@@ -1,17 +1,16 @@
 using UnityEngine;
 
 /// <summary>
-/// Slide 상태 (1차: 입력 -> Start -> Loop -> End 전환과 루트모션 확인용).
+/// Slide 상태 (Start -> Loop -> End).
 ///
 /// 흐름
-///  - Enter  : MotionState = Slide, SlideHold 켜기, 첫 프레임 루트모션 1회 버림
-///  - Update : Ctrl을 누르고 있으면 SlideHold 유지(Loop), 떼면 SlideHold 끔(End로 전환)
-///             Start 도중에 떼면 Start가 끝난 뒤 Loop 없이 End로 간다.
-///  - 종료   : 종료 이벤트 전 유지 / 이벤트 ~ 클립 끝은 이동 입력 시 Move / 클립 끝은 Idle 또는 Move
-///             지면이 아니면 Fall (Vault, Mantle과 같은 규칙)
-///
-/// 2차: Loop 구간 코드 이동(완만한 감속) 추가
-/// 이후 추가할 것: 캡슐 높이 변경, 천장 검사, Start/Loop 중 낙하 처리
+///  - Enter  : 입력 방향으로 정렬, 캡슐 높이를 낮춤, MotionState = Slide, SlideHold 켜기, 첫 프레임 루트모션 1회 버림
+///  - Update : Shift를 누르는 동안 Loop 유지, 떼면 End로 (천장 밑이면 일어설 수 있을 때까지 Loop 유지)
+///             Loop 구간은 코드로 이동(감속 + 경사 가감속), 모든 구간에서 지면 붙이기
+///             Start/Loop 중에 지면이 사라지면 속도를 유지한 채 Fall
+///  - 종료   : End 이벤트(OnParkourExitWindow) 이후 이동 입력이 있으면 Move,
+///             입력이 없으면 End 진행률이 NoInputExitNormalizedTime 이상일 때 Idle, 클립이 끝나면 입력과 상관없이 전환
+///             End 종료 시 지면이 아니면 Fall
 /// </summary>
 public class PlayerSlideState : PlayerParkourState
 {
@@ -19,17 +18,71 @@ public class PlayerSlideState : PlayerParkourState
     private const string EndStateName = "Slide_End";
 
     // ===== Loop 이동 튜닝값 (테스트하면서 조정) =====
-    // End 클립의 시작 속도가 약 4m/s라서, Loop 속도가 너무 느리면 End 진입 때 갑자기 빨라진다.
-    private const float LoopStartSpeed = 4.0f;    // Loop 진입 속도 (m/s)
-    private const float LoopDeceleration = 0.5f;  // 초당 감속량 (m/s^2)
+    // End 클립의 시작 속도가 약 4.3m/s라서, Loop 속도가 그보다 많이 빠르면 End 진입 때 속도 차이가 보인다.
+    private const float LoopStartSpeed = 8.0f;    // Loop 진입 속도 (m/s)
     private const float LoopMinSpeed = 3.5f;      // 이 속도 아래로는 줄이지 않음 (m/s)
+
+    // ----- 평지 감속 / 자동 해제 -----
+    // 평지에서는 마찰로 점점 느려지고, 속도가 LoopEndSpeed 이하가 되면 Shift를 누르고 있어도 End로 넘어간다.
+    // LoopEndSpeed를 End 클립 속도(약 4.3)에 맞추면 End로 넘어갈 때 속도가 끊기지 않는다.
+    private const float FlatDeceleration = 3.0f;      // 평지 감속량 (m/s^2)
+    private const float ExcessSpeedDrag = 1.0f;       // LoopStartSpeed보다 빠를 때 추가 감속 (초당, 속도 초과분에 비례)
+    private const float LoopEndSpeed = 4.3f;          // 이 속도 이하가 되면 자동 해제 (m/s)
+
+    // ----- 내리막 -----
+    // 내리막(경사 sin 값이 이 값을 넘는 곳)에서는 Shift를 떼도 평지가 나올 때까지 슬라이드를 유지한다.
+    // 0.1 = 약 5.7도
+    private const float DownhillForceSlope = 0.1f;
+    private const float DownhillDeceleration = 0.5f;  // 내리막 중의 기본 마찰 (m/s^2)
+
+    // ===== 경사 =====
+    // 경사 가속 = SlopeAccelFactor * 중력 * sin(경사각). 내리막이면 +, 오르막이면 -
+    private const float SlopeAccelFactor = 0.4f;
+    private const float Gravity = 9.81f;
+    private const float MaxLoopSpeed = 12f;       // Loop 최고 속도 (m/s)
+
+    // 지면이 이 거리(m) 안에 있고 떠 있으면 매 프레임 지면에 붙인다 (내리막에서 떠오르는 것을 막음)
+    private const float GroundSnapMaxDistance = 0.8f;
+    private const float GroundSnapSkin = 0.02f;
+
+    // ===== 키를 떼면 바로 Idle =====
+    // End가 이 진행률(0~1) 이상 재생됐을 때 이동 입력이 없으면 End를 끝까지 보지 않고 Idle로 넘어간다.
+    // 0 = End 시작 즉시, 0.77 = 이벤트(20프레임) 부근, 1 = 끝까지 재생(예전 동작)
+    private const float NoInputExitNormalizedTime = 0.3f;
+
+    // ===== 지면 상실 =====
+    // Start/Loop 중에 지면이 이 시간(초) 이상 없으면 슬라이드를 중단하고 Fall로 넘긴다.
+    private const float LostGroundTime = 0.1f;
+    private float lostGroundTime;
+
+    // ===== 캡슐 / 천장 =====
+    // Slide 중 캡슐 높이. 낮은 통로의 틈(바닥~천장 아래면)보다 충분히 작아야 한다.
+    // 발 위치(캡슐 아래쪽 끝)는 그대로 두고 위쪽만 낮춘다.
+    private const float SlideCapsuleHeight = 0.8f;
+
+    // 일어서도 되는지 검사할 때, 지면과 닿지 않도록 캡슐 아래쪽에서 띄우는 높이 (m)
+    private const float StandCheckLift = 0.3f;
+
+    // End 클립이 앞으로 이동하는 거리(약 3.65m). 끝난 뒤 위치에서도 설 수 있는지 미리 본다.
+    private const float EndTravelDistance = 3.7f;
+
+    // 종료 시점에 천장에 막혀 일어서지 못할 때 앞으로 밀어내는 설정
+    private const float StuckPushDelay = 0.5f;
+    private const float StuckPushSpeed = 2.0f;
+
+    private CharacterController cc;
+    private float originalHeight;
+    private Vector3 originalCenter;
+    private bool capsuleLowered;
+    private float stuckTime;
+    private readonly Collider[] overlapBuffer = new Collider[8];
 
     private bool isFinishing;
 
     private bool wasInLoop;
     private bool loopBlocked;   // 벽에 막혀 멈춘 경우
+    private float stallTime;    // 의도한 이동량의 일부밖에 못 가고 있는 누적 시간
     private float loopSpeed;
-    private float loopDist;
 
     public PlayerSlideState(
         PlayerController _playerController,
@@ -44,7 +97,12 @@ public class PlayerSlideState : PlayerParkourState
         wasInLoop = false;
         loopBlocked = false;
         loopSpeed = 0f;
-        loopDist = 0f;
+        stuckTime = 0f;
+        stallTime = 0f;
+        lostGroundTime = 0f;
+
+        AlignToInput();
+        LowerCapsule();
 
         PlayerAnimationController anim = playerController.PlayerAnimationController;
 
@@ -57,8 +115,6 @@ public class PlayerSlideState : PlayerParkourState
 
         // 상태 전환 첫 프레임의 루트모션 1회를 버린다 (Mantle에서 확인한 문제)
         anim.SkipNextRootMotion = true;
-
-        anim.DiagBegin(); // [Slide diag v1]
     }
 
     public override void Update()
@@ -67,14 +123,272 @@ public class PlayerSlideState : PlayerParkourState
 
         PlayerAnimationController anim = playerController.PlayerAnimationController;
 
-        // Ctrl을 누르는 동안 Loop 유지, 떼면 End로
-        anim.SetSlideHold(playerController.InputHandler.IsSlidePressed);
+        // Loop 유지 여부 결정
+        //  1) Shift를 누르는 동안 유지, 떼면 End로
+        //  2) 평지에서 속도가 LoopEndSpeed 이하가 되면 Shift를 누르고 있어도 End로 (자동 해제)
+        //  3) 내리막에서는 Shift를 떼도 평지가 나올 때까지 유지
+        //  4) 지금 일어서면 천장에 걸리는 위치(또는 End가 끝날 위치)라면 Shift를 떼도 유지
+        // (벽에 막혀 멈춘 경우에는 3, 4를 적용하지 않는다. 영원히 갇히는 것을 막기 위함)
+        bool hold = playerController.InputHandler.IsSlidePressed;
+
+        bool onDownhill = IsOnDownhill();
+
+        // wasInLoop: Loop에 막 들어온 첫 프레임에는 loopSpeed가 아직 설정되기 전이라 제외한다
+        if (hold && wasInLoop && anim.IsInSlideLoop() && !onDownhill && loopSpeed <= LoopEndSpeed)
+            hold = false;
+
+        if (!hold && !loopBlocked && (onDownhill || !CanStandHereAndAfterEnd()))
+            hold = true;
+
+        anim.SetSlideHold(hold);
+
+        SnapToGround();
+
+        if (CheckLostGround(anim)) return;
 
         UpdateLoopMovement(anim);
 
         if (!ShouldFinish(out bool hasMoveInput)) return;
 
+        // 종료하려면 캡슐을 원래 높이로 돌려야 한다. 천장에 막혀 있으면 종료를 미룬다.
+        if (!TryRestoreCapsule()) return;
+
         FinishSlide(hasMoveInput);
+    }
+
+    // ---------- 경사 ----------
+
+    /// <summary>
+    /// 지금 이동 방향 기준으로 내리막(DownhillForceSlope 이상)인가.
+    /// </summary>
+    private bool IsOnDownhill()
+    {
+        Vector3 forward = playerController.transform.forward;
+        forward.y = 0f;
+        forward.Normalize();
+
+        return DownhillFactor(forward) > DownhillForceSlope;
+    }
+
+    /// <summary>
+    /// 이동 방향 기준으로 얼마나 내리막인지 (= sin(경사각)). 내리막 +, 오르막 -, 평지 0.
+    /// 지면 법선과 수평 이동 방향의 내적으로 구한다.
+    /// </summary>
+    private float DownhillFactor(Vector3 forward)
+    {
+        GroundDetector gd = playerController.GroundDetector;
+
+        if (!gd.HasGroundHit || !gd.IsWalkableSlope)
+            return 0f;
+
+        return Vector3.Dot(forward, gd.GroundNormal);
+    }
+
+    /// <summary>
+    /// 루트모션과 Loop 이동은 수평으로만 움직인다. 내리막에서는 그만큼 캐릭터가 지면에서 뜨므로
+    /// 지면이 가까이 있으면 지면까지 내려 붙인다. (Start/Loop/End 모든 구간에서 적용)
+    /// </summary>
+    private void SnapToGround()
+    {
+        GroundDetector gd = playerController.GroundDetector;
+
+        if (!gd.HasGroundHit || !gd.IsWalkableSlope) return;
+
+        float dist = gd.DistanceToGround;
+
+        if (dist <= GroundSnapSkin || dist > GroundSnapMaxDistance) return;
+
+        playerController.CharacterController.Move(Vector3.down * (dist - GroundSnapSkin));
+    }
+
+    // ---------- 지면 상실 ----------
+
+    /// <summary>
+    /// Start/Loop 중에 지면이 사라졌는지(낭떠러지 등) 검사한다. 사라진 채 LostGroundTime이 지나면
+    /// 현재 속도를 유지한 채 Fall로 넘긴다. End 구간은 FinishSlide가 지면을 확인하므로 제외한다.
+    /// </summary>
+    private bool CheckLostGround(PlayerAnimationController anim)
+    {
+        if (isFinishing) return false;
+
+        if (anim.IsInSlideEnd())
+        {
+            lostGroundTime = 0f;
+            return false;
+        }
+
+        GroundDetector gd = playerController.GroundDetector;
+
+        bool unsupported =
+            !gd.HasGroundHit ||
+            !gd.IsWalkableSlope ||
+            gd.DistanceToGround > GroundSnapMaxDistance;
+
+        if (!unsupported)
+        {
+            lostGroundTime = 0f;
+            return false;
+        }
+
+        lostGroundTime += Time.deltaTime;
+
+        if (lostGroundTime < LostGroundTime) return false;
+
+        isFinishing = true;
+
+        Vector3 forward = playerController.transform.forward;
+        forward.y = 0f;
+        forward.Normalize();
+
+        float speed;
+
+        if (anim.IsInSlideLoop())
+        {
+            speed = loopSpeed;
+        }
+        else
+        {
+            Vector3 rv = anim.RootMotionVelocity;
+            rv.y = 0f;
+            speed = rv.magnitude;
+        }
+
+        playerController.MovementController.SetHorizontalVelocity(forward * speed);
+
+        playerStateMachine.ChangeState(
+            new PlayerFallState(
+                playerController,
+                playerStateMachine,
+                false));
+
+        return true;
+    }
+
+    // ---------- 방향 ----------
+
+    /// <summary>
+    /// Slide는 캐릭터가 바라보는 방향(forward)으로 나간다.
+    /// 시작하는 순간 캐릭터를 이동 입력 방향(카메라 기준)으로 맞춘다.
+    /// </summary>
+    private void AlignToInput()
+    {
+        Transform t = playerController.transform;
+
+        Vector3 dir = playerController.MovementController.GetMoveDirection(
+            playerController.InputHandler.Movement,
+            playerController.CameraTransform);
+
+        if (dir.sqrMagnitude < 0.01f) return;
+
+        t.rotation = Quaternion.LookRotation(dir);
+    }
+
+    // ---------- 캡슐 ----------
+
+    private void LowerCapsule()
+    {
+        cc = playerController.CharacterController;
+
+        if (cc == null || capsuleLowered) return;
+
+        originalHeight = cc.height;
+        originalCenter = cc.center;
+
+        // 캡슐 높이는 반지름 * 2 보다 작아질 수 없다
+        float height = Mathf.Max(SlideCapsuleHeight, cc.radius * 2f + 0.01f);
+
+        // 캡슐 아래쪽 끝 높이는 유지하고 위쪽만 낮춘다
+        float bottom = originalCenter.y - originalHeight * 0.5f;
+
+        cc.height = height;
+        cc.center = new Vector3(originalCenter.x, bottom + height * 0.5f, originalCenter.z);
+
+        capsuleLowered = true;
+    }
+
+    private void RestoreCapsule()
+    {
+        if (cc == null || !capsuleLowered) return;
+
+        cc.height = originalHeight;
+        cc.center = originalCenter;
+
+        capsuleLowered = false;
+    }
+
+    /// <summary>
+    /// 캡슐을 원래 높이로 되돌린다. 지금 위치에서 일어설 수 없으면 false.
+    /// 오래 막혀 있으면 앞으로 조금씩 밀어서 천장 밖으로 빼낸다.
+    /// </summary>
+    private bool TryRestoreCapsule()
+    {
+        if (!capsuleLowered) return true;
+
+        if (CanStandAt(Vector3.zero))
+        {
+            RestoreCapsule();
+            return true;
+        }
+
+        stuckTime += Time.deltaTime;
+
+        if (stuckTime >= StuckPushDelay)
+        {
+            Vector3 forward = playerController.transform.forward;
+            forward.y = 0f;
+            forward.Normalize();
+
+            cc.Move(forward * (StuckPushSpeed * Time.deltaTime));
+        }
+
+        return false;
+    }
+
+    // 지금 위치와, End가 끝났을 때의 위치에서 모두 일어설 수 있는지
+    private bool CanStandHereAndAfterEnd()
+    {
+        if (!capsuleLowered) return true;
+
+        Vector3 forward = playerController.transform.forward;
+        forward.y = 0f;
+        forward.Normalize();
+
+        return CanStandAt(Vector3.zero) &&
+               CanStandAt(forward * EndTravelDistance);
+    }
+
+    /// <summary>
+    /// offset만큼 떨어진 위치에서 원래 높이의 캡슐로 서도 주변과 겹치지 않는지 검사한다.
+    /// 지면과 닿지 않도록 아래쪽 StandCheckLift는 검사하지 않는다. (트리거와 자기 자신은 무시)
+    /// </summary>
+    private bool CanStandAt(Vector3 offset)
+    {
+        if (cc == null) return true;
+
+        float r = cc.radius * 0.95f;
+
+        float standBottom = originalCenter.y - originalHeight * 0.5f;
+        float standTop = originalCenter.y + originalHeight * 0.5f;
+
+        Vector3 feet = cc.transform.position + offset;
+
+        Vector3 p1 = feet + Vector3.up * (standBottom + StandCheckLift + r);
+        Vector3 p2 = feet + Vector3.up * (standTop - 0.02f - r);
+
+        int count = Physics.OverlapCapsuleNonAlloc(
+            p1, p2, r, overlapBuffer, ~0, QueryTriggerInteraction.Ignore);
+
+        for (int i = 0; i < count; i++)
+        {
+            Collider col = overlapBuffer[i];
+
+            if (col == null) continue;
+            if (col.transform.IsChildOf(cc.transform)) continue;
+
+            return false;
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -88,12 +402,8 @@ public class PlayerSlideState : PlayerParkourState
         if (inLoop && !wasInLoop)
         {
             loopSpeed = LoopStartSpeed;
-            loopDist = 0f;
             loopBlocked = false;
-        }
-        else if (!inLoop && wasInLoop)
-        {
-            Debug.Log($"[Slide] loop move end dist={loopDist:F2}m speed={loopSpeed:F2} blocked={(loopBlocked ? 1 : 0)}");
+            stallTime = 0f;
         }
 
         wasInLoop = inLoop;
@@ -102,20 +412,41 @@ public class PlayerSlideState : PlayerParkourState
 
         float dt = Time.deltaTime;
 
-        loopSpeed = Mathf.Max(LoopMinSpeed, loopSpeed - LoopDeceleration * dt);
-
         Vector3 forward = playerController.transform.forward;
         forward.y = 0f;
         forward.Normalize();
 
+        // 경사 가속: 내리막(+)이면 빨라지고 오르막(-)이면 느려진다. 평지는 0.
+        float slope = DownhillFactor(forward);
+
+        // 마찰: 내리막에서는 약하게, 평지에서는 강하게(속도가 빠를수록 더 강하게)
+        float friction = slope > DownhillForceSlope
+            ? DownhillDeceleration
+            : FlatDeceleration + ExcessSpeedDrag * Mathf.Max(0f, loopSpeed - LoopStartSpeed);
+
+        float accel = -friction + SlopeAccelFactor * Gravity * slope;
+
+        loopSpeed = Mathf.Clamp(loopSpeed + accel * dt, LoopMinSpeed, MaxLoopSpeed);
+
         Vector3 move = forward * (loopSpeed * dt);
 
-        CollisionFlags flags = playerController.CharacterController.Move(move);
+        Transform tr = playerController.transform;
+        Vector3 before = tr.position;
 
-        loopDist += move.magnitude;
+        playerController.CharacterController.Move(move);
 
-        // 벽에 부딪히면 Loop 이동을 멈춘다 (Ctrl을 떼면 End로 간다)
-        if ((flags & CollisionFlags.Sides) != 0)
+        Vector3 delta = tr.position - before;
+        float moved = Vector3.Dot(delta, forward);        // 실제로 앞으로 간 거리
+        float intended = move.magnitude;
+
+        // 스치기만 한 것은 막힘이 아니다.
+        // 의도한 이동량의 30% 미만만 가는 상태가 0.15초 이상 이어질 때만 막힘으로 본다.
+        if (intended > 0f && moved < intended * 0.3f)
+            stallTime += dt;
+        else
+            stallTime = 0f;
+
+        if (stallTime >= 0.15f)
         {
             loopBlocked = true;
             loopSpeed = 0f;
@@ -123,9 +454,10 @@ public class PlayerSlideState : PlayerParkourState
     }
 
     /// <summary>
-    /// 종료 판정 (Mantle과 같은 규칙).
-    ///  - 종료 이벤트 전 : 입력과 상관없이 유지
-    ///  - 종료 이벤트 ~ 클립 끝 : 이동 입력이 있을 때만 전환
+    /// 종료 판정.
+    ///  - 이동 입력이 없고 End가 NoInputExitNormalizedTime 이상 재생됨 : 전환 (Idle)
+    ///  - 종료 이벤트 전 : 유지
+    ///  - 종료 이벤트 ~ 클립 끝 : 이동 입력이 있을 때만 전환 (Move)
     ///  - 클립 끝 : 입력과 상관없이 전환
     /// </summary>
     private bool ShouldFinish(out bool hasMoveInput)
@@ -136,6 +468,10 @@ public class PlayerSlideState : PlayerParkourState
         bool clipComplete = anim.IsMotionComplete(EndStateName);
 
         hasMoveInput = playerController.InputHandler.Movement.sqrMagnitude > 0.01f;
+
+        // 입력이 없으면 End 도중에 Idle로 넘어간다
+        if (!hasMoveInput && anim.SlideEndNormalizedTime() >= NoInputExitNormalizedTime)
+            return true;
 
         if (!windowOpened && !clipComplete)
             return false;
@@ -158,8 +494,6 @@ public class PlayerSlideState : PlayerParkourState
             playerController.GroundDetector.IsGrounded &&
             playerController.GroundDetector.IsWalkableSlope;
 
-        playerController.PlayerAnimationController.DiagFinish(isGrounded); // [Slide diag v2]
-
         if (!isGrounded)
         {
             playerStateMachine.ChangeState(
@@ -175,17 +509,13 @@ public class PlayerSlideState : PlayerParkourState
 
         if (hasMoveInput)
         {
-            Vector3 rootVelocity =
-                playerController.PlayerAnimationController.RootMotionVelocity;
-
-            rootVelocity.y = 0f;
-
             Vector3 forward = playerController.transform.forward;
             forward.y = 0f;
             forward.Normalize();
 
+            // 달리기 속도로 넘겨서 Animator Speed 파라미터가 1.0(순수 run_fwd)이 되게 한다.
             playerController.MovementController
-                .SetHorizontalVelocity(forward * rootVelocity.magnitude);
+                .SetHorizontalVelocity(forward * playerController.MovementController.MoveSpeed);
 
             playerStateMachine.ChangeState(
                 new PlayerMoveState(
@@ -208,10 +538,11 @@ public class PlayerSlideState : PlayerParkourState
     {
         PlayerAnimationController anim = playerController.PlayerAnimationController;
 
+        // 어떤 경로로 빠져나가든 캡슐은 반드시 원래대로
+        RestoreCapsule();
+
         anim.SetSlideHold(false);
         anim.ResetParkourExitWindow();
         anim.SkipNextRootMotion = false;
-
-        anim.DiagEnd(); // [Slide diag v1]
     }
 }

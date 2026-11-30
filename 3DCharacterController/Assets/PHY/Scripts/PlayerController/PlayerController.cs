@@ -49,6 +49,9 @@ public class PlayerController : MonoBehaviour
     public HighFallDetector HighFallDetector => highFallDetector;
 
     public ParkourController ParkourController => parkourController;
+
+    public Transform CameraTransform => cameraTransform;
+
     // 마지막으로 지면에 지지된 이후 경과 시간
     public float UnsupportedTime { get; private set; }
 
@@ -62,6 +65,7 @@ public class PlayerController : MonoBehaviour
 
     public bool WasGrounded => wasGrounded;
     private bool wasGrounded;
+
 
     public bool ControllerGroundedAfterMove
     {
@@ -223,55 +227,36 @@ public class PlayerController : MonoBehaviour
 
     private void ProcessMovement()
     {
-        Vector3 moveDirection =
-            movementController.GetMoveDirection(
-                inputHandler.Movement,
-                cameraTransform);
+        Vector3 moveDirection = movementController.GetMoveDirection(inputHandler.Movement, cameraTransform);
 
-        bool hasMoveInput =
-            moveDirection.sqrMagnitude > 0.01f;
+        bool hasMoveInput = moveDirection.sqrMagnitude > 0.01f;
 
-        bool isRunPressed =
-            inputHandler.IsRunPressed;
-
-        playerAnimationController.SetMoveInput(
-            hasMoveInput);
+        playerAnimationController.SetMoveInput(hasMoveInput);
 
         Vector3 horizontalMove =
             movementController.GetHorizontalMove(
                 moveDirection,
                 Time.deltaTime,
-                groundDetector.IsGrounded,
-                isRunPressed);
+                groundDetector.IsGrounded);
 
         Vector3 finalMove = horizontalMove;
 
-        finalMove.y =
-            jumpController.VerticalVelocity;
+        finalMove.y = jumpController.VerticalVelocity;
 
         // CharacterController 이동 및 충돌 판정
-        CollisionFlags flags =
-            characterController.Move(
-                finalMove * Time.deltaTime);
+        CollisionFlags flags = characterController.Move(finalMove * Time.deltaTime);
 
         bool hitBelow = (flags & CollisionFlags.Below) != 0;
 
         // 이동 후 지면 상태 갱신
         groundDetector.CheckGround();
 
-        ControllerGroundedAfterMove =
-            hitBelow &&
-            groundDetector.IsGrounded;
+        ControllerGroundedAfterMove = hitBelow && groundDetector.IsGrounded;
 
         // FSM 낙하 상태 진입용 시간 갱신
-        UnsupportedTime =
-            IsSupportedByGround()
-                ? 0f
-                : UnsupportedTime + Time.deltaTime;
+        UnsupportedTime = IsSupportedByGround() ? 0f : UnsupportedTime + Time.deltaTime;
 
-        bool isRolling =
-            playerStateMachine != null &&
-            playerStateMachine.CurrentState is PlayerRollingState;
+        bool isRolling = playerStateMachine != null && playerStateMachine.CurrentState is PlayerRollingState;
 
         // Rolling 중에는 캐릭터 회전 제한
         // 기존 지상 이동 회전은 유지

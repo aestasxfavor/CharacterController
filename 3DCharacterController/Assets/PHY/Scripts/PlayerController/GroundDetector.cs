@@ -184,6 +184,29 @@ public class GroundDetector : MonoBehaviour
             Color.blue);
     }
 
+
+    /// <summary>
+    /// direction 방향으로 distance만큼 떨어진 앞쪽의 지면이 오르막(경사면이 이쪽을 향함)인지 검사한다.
+    /// 위에서 아래로 쏘기 때문에 낮은 천장 오브젝트의 윗면처럼 평평한 곳은 오르막으로 보지 않는다.
+    /// </summary>
+    public bool IsUphillAhead(Vector3 direction, float distance, float minSlope)
+    {
+        if (groundCheckPoint == null) return false;
+
+        direction.y = 0f;
+
+        if (direction.sqrMagnitude < 0.0001f) return false;
+
+        direction.Normalize();
+
+        Vector3 origin = groundCheckPoint.position + direction * distance + Vector3.up * 2f;
+
+        if (!Physics.Raycast(origin, Vector3.down, out RaycastHit hit, 4f, groundLayer, QueryTriggerInteraction.Ignore))
+            return false;
+
+        // 경사면이 이쪽(되돌아오는 방향)을 향하면 오르막이다
+        return Vector3.Dot(hit.normal, direction) < -minSlope;
+    }
     /// <summary>
     /// 지면을 감지하지 못했을 때 접지 정보 초기화
     /// </summary>

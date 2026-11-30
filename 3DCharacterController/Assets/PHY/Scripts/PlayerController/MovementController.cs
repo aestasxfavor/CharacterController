@@ -1,20 +1,23 @@
-
 using UnityEngine;
+using UnityEngine.Serialization;
 
 /// <summary>
 /// 플레이어의 수평 이동과 회전을 계산하는 컨트롤러
-/// 카메라 기준 이동 방향, 걷기와 달리기 속도, 지상 및 공중 이동을 처리
+/// 카메라 기준 이동 방향, 이동 속도, 지상 및 공중 이동을 처리
 /// </summary>
 public class MovementController : MonoBehaviour
 {
-    [SerializeField] private float walkSpeed = 4f;
-    [SerializeField] private float runSpeed = 7f;
+    // 이동 속도 (달리기 하나로 통일). 바꿀 때는 Animator의 run_fwd Timescale도 함께 바꾼다.
+    // Timescale = moveSpeed / 5.657 (run_fwd 클립의 원래 속도).  예) 8 -> 1.41
+    [SerializeField, FormerlySerializedAs("runSpeed")]
+    private float moveSpeed = 7f;
     [SerializeField] private float rotationSpeed = 1080f;
     [SerializeField] private float moveResponse = 10f;
-    [SerializeField] private float runToWalkResponse = 4f;
+    // 목표 속도보다 빠를 때(감속) 쓰는 변화율
+    [SerializeField, FormerlySerializedAs("runToWalkResponse")]
+    private float decelResponse = 4f;
     [SerializeField] private float airControl = 0.5f;
     [SerializeField] private float airMoveResponse = 5f;
-    [SerializeField] private float airStopResponse = 5f;
 
     [Header("Turn")]
     // 이동 방향과 크게 어긋난 상태에서 허용하는 최대 속도 비율
@@ -35,11 +38,9 @@ public class MovementController : MonoBehaviour
     // 하강 및 구르기 중 이동 입력 잠금
     private bool isFallMovementLocked;
 
-    public float WalkSpeed => walkSpeed;
-    public float RunSpeed => runSpeed;
+    public float MoveSpeed => moveSpeed;
     public float CurrentHorizontalSpeed => currentHorizontalVelocity.magnitude;
     public float CurrentMoveSpeed { get; private set; }
-    public bool IsRunning { get; private set; }
     public bool IsFallMovementLocked => isFallMovementLocked;
 
     /// <summary>
@@ -91,8 +92,7 @@ public class MovementController : MonoBehaviour
     public Vector3 GetHorizontalMove(
         Vector3 moveDirection,
         float deltaTime,
-        bool isGrounded,
-        bool isRunPressed)
+        bool isGrounded)
     {
         // 하강 또는 Rolling 중에는 기존 수평 속도를 유지
         if (isFallMovementLocked)
@@ -100,15 +100,9 @@ public class MovementController : MonoBehaviour
             return currentHorizontalVelocity;
         }
 
-        bool hasMoveInput =
-            moveDirection.sqrMagnitude > 0.01f;
+        bool hasMoveInput = moveDirection.sqrMagnitude > 0.01f;
 
-        IsRunning = hasMoveInput && isRunPressed;
-
-        CurrentMoveSpeed =
-            hasMoveInput
-                ? (IsRunning ? runSpeed : walkSpeed)
-                : 0f;
+        CurrentMoveSpeed = hasMoveInput ? moveSpeed : 0f;
 
         // 지상에서 입력이 없으면 즉시 정지
         if (isGrounded && !hasMoveInput)
@@ -251,7 +245,7 @@ public class MovementController : MonoBehaviour
         else
         {
             response = isSlowingDown
-                ? runToWalkResponse
+                ? decelResponse
                 : moveResponse;
         }
 
@@ -272,7 +266,7 @@ public class MovementController : MonoBehaviour
         Vector3 moveDirection,
         float deltaTime)
     {
-        Vector3 flatDirection = new Vector3( moveDirection.x, 0f, moveDirection.z);
+        Vector3 flatDirection = new Vector3(moveDirection.x, 0f, moveDirection.z);
 
         if (flatDirection.sqrMagnitude < 0.01f) return;
 

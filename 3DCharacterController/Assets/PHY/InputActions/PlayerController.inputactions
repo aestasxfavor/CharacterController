@@ -25,15 +25,6 @@
                     "initialStateCheck": false
                 },
                 {
-                    "name": "Run",
-                    "type": "Value",
-                    "id": "75fcd840-4032-4a9c-bcf8-ce346be67629",
-                    "expectedControlType": "",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": true
-                },
-                {
                     "name": "Look",
                     "type": "Value",
                     "id": "62dc62ef-f3df-47a7-908d-dc22f57fa0b3",
@@ -121,17 +112,6 @@
                 },
                 {
                     "name": "",
-                    "id": "d96ceb8f-4b06-4006-b2c0-d0f554d7dc30",
-                    "path": "<Keyboard>/leftShift",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "",
-                    "action": "Run",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
                     "id": "dbe497d9-52db-46df-979b-96b64e3620b3",
                     "path": "<Mouse>/delta",
                     "interactions": "",
@@ -144,7 +124,7 @@
                 {
                     "name": "",
                     "id": "c60ec700-3112-405d-bcae-c7e1d790dbe3",
-                    "path": "<Keyboard>/leftCtrl",
+                    "path": "<Keyboard>/leftShift",
                     "interactions": "",
                     "processors": "",
                     "groups": "",
