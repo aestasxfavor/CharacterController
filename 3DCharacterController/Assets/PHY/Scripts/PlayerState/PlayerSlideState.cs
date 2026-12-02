@@ -123,10 +123,14 @@ public class PlayerSlideState : PlayerParkourState
 
         PlayerAnimationController anim = playerController.PlayerAnimationController;
 
+        // Start 구간에서만 재생 속도를 올린다 (Loop·End와 Start→End 직행 시에는 1.0)
+        anim.SetPlaybackSpeed(anim.IsInSlideStart() ? anim.SlideStartPlaybackSpeed : 1f);
+
         // Loop 유지 여부 결정
         //  1) Shift를 누르는 동안 유지, 떼면 End로
         //  2) 평지에서 속도가 LoopEndSpeed 이하가 되면 Shift를 누르고 있어도 End로 (자동 해제)
         //  3) 내리막에서는 Shift를 떼도 평지가 나올 때까지 유지
+        //  3-1) 단, Loop 중 진행 방향이 오르막이면 Shift를 누르고 있어도 End로 (4번 천장 유지보다 먼저 계산)
         //  4) 지금 일어서면 천장에 걸리는 위치(또는 End가 끝날 위치)라면 Shift를 떼도 유지
         // (벽에 막혀 멈춘 경우에는 3, 4를 적용하지 않는다. 영원히 갇히는 것을 막기 위함)
         bool hold = playerController.InputHandler.IsSlidePressed;
@@ -137,7 +141,15 @@ public class PlayerSlideState : PlayerParkourState
         if (hold && wasInLoop && anim.IsInSlideLoop() && !onDownhill && loopSpeed <= LoopEndSpeed)
             hold = false;
 
-        if (!hold && !loopBlocked && (onDownhill || !CanStandHereAndAfterEnd()))
+        // 오르막 해제: Loop 중 진행 방향이 오르막이면 Shift를 누르고 있어도 End로 보낸다.
+        // wasInLoop 가드가 필요하다 (Loop 첫 프레임에는 loopSpeed가 아직 설정되기 전이다).
+        // 오르막 경사면은 CanStandHereAndAfterEnd에서 '천장'으로 오판되어 hold를 다시 켜므로(로그로 확인),
+        // 오르막 해제일 때는 아래의 천장 강제 유지를 적용하지 않는다.
+        bool uphillRelease = wasInLoop && IsFacingUphillNow();
+        if (uphillRelease)
+            hold = false;
+
+        if (!hold && !loopBlocked && !uphillRelease && (onDownhill || !CanStandHereAndAfterEnd()))
             hold = true;
 
         anim.SetSlideHold(hold);
@@ -157,6 +169,18 @@ public class PlayerSlideState : PlayerParkourState
     }
 
     // ---------- 경사 ----------
+
+    /// <summary>
+    /// 지금 이동 방향 기준으로 오르막(DownhillForceSlope 이상)인가. 슬라이드 도중 오르막 해제에 사용한다.
+    /// </summary>
+    private bool IsFacingUphillNow()
+    {
+        Vector3 forward = playerController.transform.forward;
+        forward.y = 0f;
+        forward.Normalize();
+
+        return DownhillFactor(forward) < -DownhillForceSlope;
+    }
 
     /// <summary>
     /// 지금 이동 방향 기준으로 내리막(DownhillForceSlope 이상)인가.
@@ -541,6 +565,7 @@ public class PlayerSlideState : PlayerParkourState
         // 어떤 경로로 빠져나가든 캡슐은 반드시 원래대로
         RestoreCapsule();
 
+        anim.SetPlaybackSpeed(1f);
         anim.SetSlideHold(false);
         anim.ResetParkourExitWindow();
         anim.SkipNextRootMotion = false;

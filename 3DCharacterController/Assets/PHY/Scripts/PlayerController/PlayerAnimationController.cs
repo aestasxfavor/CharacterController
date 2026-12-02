@@ -9,6 +9,11 @@ public class PlayerAnimationController : MonoBehaviour
     [SerializeField] private MovementController movementController;
     [SerializeField] private PlayerController playerController;     // 추가: Root Motion 전달 대상
 
+    [Header("Slide")]
+    // Slide_Start 구간의 Animator 재생 속도 배율. 이동 거리(약 2.8m)는 그대로이고 시간만 변한다.
+    // 1.0 = 원래 속도(평균 약 4.1 m/s), 1.5 = 평균 약 6.2 m/s(0.45초), 1.95 = 평균 약 8 m/s(0.34초)
+    [SerializeField, Range(1f, 2f)] private float slideStartPlaybackSpeed = 1.5f;
+
     private readonly int SpeedHash = Animator.StringToHash("Speed");
     private readonly int YSpeedHash = Animator.StringToHash("YSpeed");
     private readonly int IsAirborneHash = Animator.StringToHash("IsAirborne");
@@ -126,6 +131,21 @@ public class PlayerAnimationController : MonoBehaviour
         if (animator == null) return;
 
         animator.SetBool(SlideHoldHash, value);
+    }
+
+    public float SlideStartPlaybackSpeed => slideStartPlaybackSpeed;
+
+    public bool IsInSlideStart()
+    {
+        return animator.GetCurrentAnimatorStateInfo(0).IsName("Slide_Start");
+    }
+
+    // Animator 전체 재생 속도. 루트모션 이동량(deltaPosition)도 같은 배율로 변한다.
+    public void SetPlaybackSpeed(float value)
+    {
+        if (animator == null) return;
+
+        animator.speed = value;
     }
 
     public bool IsInSlideLoop()

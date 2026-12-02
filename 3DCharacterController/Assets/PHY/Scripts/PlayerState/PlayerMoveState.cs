@@ -11,6 +11,9 @@ public class PlayerMoveState : PlayerBaseState
     // 앞쪽 몇 m 지점의 지면이 오르막인지 본다 (슬라이드 Start가 약 2.8m 이동하므로 그 안쪽을 확인)
     private static readonly float[] SlideAheadCheckDistances = { 1f, 2f, 3f };
 
+    // 이 값 이상으로 입력 방향이 내리막이면 Shift 없이 자동으로 슬라이드를 시작한다 (sin 25도 = 약 0.4226)
+    private static readonly float AutoSlideMinSlope = Mathf.Sin(25f * Mathf.Deg2Rad);
+
     public PlayerMoveState(
         PlayerController _playerController,
         PlayerStateMachine _playerStateMachine)
@@ -63,6 +66,8 @@ public class PlayerMoveState : PlayerBaseState
             return;
         }
 
+        if (TryStartAutoSlide()) return;
+
         if (playerController.InputHandler.Movement.sqrMagnitude <= 0.01f)
         {
             playerStateMachine.ChangeState(
@@ -100,6 +105,50 @@ public class PlayerMoveState : PlayerBaseState
 
         if (IsFacingUphill())
             return false;
+
+        playerStateMachine.ChangeState(
+            new PlayerSlideState(
+                playerController,
+                playerStateMachine));
+
+        return true;
+    }
+
+    /// <summary>
+    /// 25도 이상 내리막이면 Shift 없이 슬라이드를 시작한다.
+    /// 조건: 이동 입력 있음, 접지, 속도가 SlideMinSpeed 이상, 입력 방향의 지면 경사가 AutoSlideMinSlope 이상 내리막.
+    /// 이미 시작한 슬라이드가 5.7도(0.1) 이하가 되어야 끝나므로 시작(25도)과 종료(5.7도) 사이에 간격이 있어 번갈아 반복되지 않는다.
+    /// </summary>
+    private bool TryStartAutoSlide()
+    {
+        InputHandler input = playerController.InputHandler;
+        GroundDetector gd = playerController.GroundDetector;
+
+        if (input.Movement.sqrMagnitude <= 0.01f) return false;
+
+        Vector3 dir = playerController.MovementController.GetMoveDirection(
+            input.Movement,
+            playerController.CameraTransform);
+
+        if (dir.sqrMagnitude < 0.01f) return false;
+
+        float speed = playerController.MovementController.CurrentHorizontalSpeed;
+        bool jumping = playerController.JumpController.IsJumping;
+
+        // 입력 방향이 내리막일수록 +. 방향과 지면 법선의 내적이 sin(경사각)이다.
+        float slope = gd.HasGroundHit ? Vector3.Dot(dir, gd.GroundNormal) : 0f;
+
+        bool ok =
+            gd.IsGrounded &&
+            gd.IsWalkableSlope &&
+            !jumping &&
+            speed >= SlideMinSpeed &&
+            slope >= AutoSlideMinSlope;
+
+        if (!ok) return false;
+
+        // 시작한 프레임의 Shift 입력이 남아 있으면 소비한다
+        input.ResetSlideInput();
 
         playerStateMachine.ChangeState(
             new PlayerSlideState(
