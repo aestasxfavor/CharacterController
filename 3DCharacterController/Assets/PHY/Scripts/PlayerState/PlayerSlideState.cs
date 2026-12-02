@@ -45,6 +45,11 @@ public class PlayerSlideState : PlayerParkourState
     private const float GroundSnapMaxDistance = 0.8f;
     private const float GroundSnapSkin = 0.02f;
 
+    // 몸을 기울일 때 발 위치 앞쪽 지면도 본다. 경사 끝에서 발이 평지 아래로 들어가는 것을 막는다.
+    private const float TiltLookAheadDistance = 0.7f;   // 진행 방향 앞쪽 거리(m)
+    private const float TiltLookAheadRayUp = 0.6f;      // 발 높이 기준 레이 시작 높이(m)
+    private const float TiltLookAheadRayLength = 1.6f;  // 레이 길이(m). 이보다 깊은 바닥은 무시한다
+
     // ===== 키를 떼면 바로 Idle =====
     // End가 이 진행률(0~1) 이상 재생됐을 때 이동 입력이 없으면 End를 끝까지 보지 않고 Idle로 넘어간다.
     // 0 = End 시작 즉시, 0.77 = 이벤트(20프레임) 부근, 1 = 끝까지 재생(예전 동작)
@@ -76,6 +81,7 @@ public class PlayerSlideState : PlayerParkourState
     private bool capsuleLowered;
     private float stuckTime;
     private readonly Collider[] overlapBuffer = new Collider[8];
+    private readonly RaycastHit[] lookAheadHits = new RaycastHit[8];
 
     private bool isFinishing;
 
@@ -126,6 +132,11 @@ public class PlayerSlideState : PlayerParkourState
         // Start 구간에서만 재생 속도를 올린다 (Loop·End와 Start→End 직행 시에는 1.0)
         anim.SetPlaybackSpeed(anim.IsInSlideStart() ? anim.SlideStartPlaybackSpeed : 1f);
 
+        // 경사에서 몸이 지면에 묻히지 않도록 지면 법선에 맞춰 기울인다 (평지에서는 변화 없음)
+        GroundDetector tiltGd = playerController.GroundDetector;
+        Vector3 tiltNormal = tiltGd.HasGroundHit && tiltGd.IsWalkableSlope ? tiltGd.GroundNormal : Vector3.up;
+        anim.SetSlideTilt(FlatterAheadNormal(tiltNormal));
+
         // Loop 유지 여부 결정
         //  1) Shift를 누르는 동안 유지, 떼면 End로
         //  2) 평지에서 속도가 LoopEndSpeed 이하가 되면 Shift를 누르고 있어도 End로 (자동 해제)
@@ -173,6 +184,50 @@ public class PlayerSlideState : PlayerParkourState
     /// <summary>
     /// 지금 이동 방향 기준으로 오르막(DownhillForceSlope 이상)인가. 슬라이드 도중 오르막 해제에 사용한다.
     /// </summary>
+    // 발 위치 앞쪽 지면 법선이 지금 발밑보다 평평하면 그쪽을 쓴다(미리 기울기를 풀기 위함).
+    // 더 가파른 쪽으로는 미리 기울이지 않는다. 못 찾으면 현재 법선을 그대로 돌려준다.
+    private Vector3 FlatterAheadNormal(Vector3 current)
+    {
+        Transform t = playerController.transform;
+
+        Vector3 fwd = t.forward;
+        fwd.y = 0f;
+
+        if (fwd.sqrMagnitude < 0.0001f) return current;
+
+        fwd.Normalize();
+
+        Vector3 origin = t.position + fwd * TiltLookAheadDistance + Vector3.up * TiltLookAheadRayUp;
+
+        int count = Physics.RaycastNonAlloc(
+            origin, Vector3.down, lookAheadHits, TiltLookAheadRayLength, ~0, QueryTriggerInteraction.Ignore);
+
+        float best = float.MaxValue;
+        Vector3 aheadNormal = current;
+        bool found = false;
+
+        for (int i = 0; i < count; i++)
+        {
+            RaycastHit h = lookAheadHits[i];
+
+            if (h.collider.transform.IsChildOf(t)) continue;
+
+            if (h.distance < best)
+            {
+                best = h.distance;
+                aheadNormal = h.normal;
+                found = true;
+            }
+        }
+
+        if (!found) return current;
+
+        // 걸을 수 없는 급경사 면은 기울기 기준으로 쓰지 않는다
+        if (Vector3.Angle(Vector3.up, aheadNormal) > 45f) return current;
+
+        return Vector3.Angle(Vector3.up, aheadNormal) < Vector3.Angle(Vector3.up, current) ? aheadNormal : current;
+    }
+
     private bool IsFacingUphillNow()
     {
         Vector3 forward = playerController.transform.forward;
@@ -566,6 +621,7 @@ public class PlayerSlideState : PlayerParkourState
         RestoreCapsule();
 
         anim.SetPlaybackSpeed(1f);
+        anim.ClearSlideTilt();
         anim.SetSlideHold(false);
         anim.ResetParkourExitWindow();
         anim.SkipNextRootMotion = false;

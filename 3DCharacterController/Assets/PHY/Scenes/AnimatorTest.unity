@@ -10014,6 +10014,10 @@ MonoBehaviour:
   movementController: {fileID: 5933867900207524577}
   playerController: {fileID: 0}
   slideStartPlaybackSpeed: 1.5
+  slideTiltAmount: 1
+  slideTiltResponse: 12
+  slideTiltReleaseResponse: 30
+  slideTiltSinkPer30Deg: 0.1
   SkipNextRootMotion: 0
 --- !u!4 &5724177858280336337
 Transform:
@@ -12382,7 +12386,7 @@ MonoBehaviour:
   landingCheckDistance: 0.08
   probeRadiusScale: 0.9
   probeLift: 0.1
-  maxSlopeAngle: 42
+  maxSlopeAngle: 45
 --- !u!4 &7843868995448331917
 Transform:
   m_ObjectHideFlags: 0
