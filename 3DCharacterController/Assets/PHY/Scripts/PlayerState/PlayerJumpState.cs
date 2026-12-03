@@ -1,4 +1,3 @@
-
 using UnityEngine;
 
 /// <summary>
@@ -119,6 +118,12 @@ public class PlayerJumpState : PlayerBaseState
             hasLanded = true;
         }
 
+        // 지면을 이탈한 공중 구간에서 벽 달리기(Wall Run) 진입을 시도한다
+        if (hasLeftGround && !hasLanded && TryStartWallRun())
+        {
+            return;
+        }
+
         // 이동 점프에서만 발판 높이 차이와 착지 예정 지면을 검사
         if (!usePreJump && !rollingTriggered && TryEnterRolling())
         {
@@ -219,6 +224,15 @@ public class PlayerJumpState : PlayerBaseState
                 playerStateMachine));
 
         return true;
+    }
+
+    // 벽 달리기 시작 조건 판정 (컴포넌트가 없으면 아무 일도 하지 않는다)
+    private bool TryStartWallRun()
+    {
+        WallRunDetector detector = playerController.WallRunDetector;
+
+        return detector != null &&
+               detector.TryStartWallRun(playerController, playerStateMachine, "Jump");
     }
 
     // 이동 입력 여부에 따라 지상 상태 복귀

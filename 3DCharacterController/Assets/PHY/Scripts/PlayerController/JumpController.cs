@@ -1,4 +1,3 @@
-
 using UnityEngine;
 
 /// <summary>
@@ -50,6 +49,18 @@ public class JumpController : MonoBehaviour
         //        $"VelocityY: {VerticalVelocity:F2}"
         //    );
         //}
+    }
+
+    /// <summary>
+    /// 파쿠르(Wall Run 등)가 수직 이동을 직접 처리하기 전후에 점프/중력 상태를 정리한다.
+    /// IsJumping을 끄고 수직 속도를 지정 값으로 맞춘다.
+    /// 이후 일반 중력은 UpdateVertical가 그대로 적용한다 (기존 중력 값은 바뀌지 않는다).
+    /// </summary>
+    public void ResetVerticalForParkour(float verticalVelocity = 0f)
+    {
+        IsJumping = false;
+        hasLeftGround = false;
+        VerticalVelocity = verticalVelocity;
     }
 
     public void UpdateVertical(bool isGrounded, float deltaTime)
@@ -136,15 +147,5 @@ public class JumpController : MonoBehaviour
         IsJumping = false;
         hasLeftGround = false;
         VerticalVelocity = groundStickVelocity;
-
-        //if (showJumpDebug)
-        //{
-        //    Debug.Log(
-        //        $"[Jump Debug] 점프 종료 완료 | " +
-        //        $"IsJumping: {IsJumping}, " +
-        //        $"HasLeftGround: {hasLeftGround}, " +
-        //        $"VelocityY: {VerticalVelocity:F2}"
-        //    );
-        //}
     }
 }

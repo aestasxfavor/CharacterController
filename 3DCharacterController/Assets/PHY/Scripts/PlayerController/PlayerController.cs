@@ -1,4 +1,3 @@
-
 using UnityEngine;
 
 public class PlayerController : MonoBehaviour
@@ -19,6 +18,7 @@ public class PlayerController : MonoBehaviour
     [SerializeField] private GroundDetector groundDetector;
     [SerializeField] private HighFallDetector highFallDetector;
     [SerializeField] private ParkourController parkourController;
+    [SerializeField] private WallRunDetector wallRunDetector;
 
     [Header("StatePatterns")]
     [SerializeField] private PlayerStateMachine playerStateMachine;
@@ -50,6 +50,8 @@ public class PlayerController : MonoBehaviour
 
     public ParkourController ParkourController => parkourController;
 
+    public WallRunDetector WallRunDetector => wallRunDetector;
+
     public Transform CameraTransform => cameraTransform;
 
     // 마지막으로 지면에 지지된 이후 경과 시간
@@ -77,6 +79,24 @@ public class PlayerController : MonoBehaviour
     public bool IsParkourActive =>
         playerStateMachine != null &&
         playerStateMachine.CurrentState is PlayerParkourState;
+
+    // 현재 파쿠르 상태가 애니메이터 루트모션을 받는지 (파쿠르 상태가 아니면 false)
+    public bool ParkourAcceptsRootMotion =>
+        playerStateMachine != null &&
+        playerStateMachine.CurrentState is PlayerParkourState parkourState &&
+        parkourState.AcceptsRootMotion;
+
+    // 파쿠르 상태가 루트모션 이동량을 가공한다 (파쿠르 상태가 아니면 그대로)
+    public Vector3 FilterParkourRootMotion(Vector3 deltaPosition)
+    {
+        if (playerStateMachine != null &&
+            playerStateMachine.CurrentState is PlayerParkourState parkourState)
+        {
+            return parkourState.FilterRootMotion(deltaPosition);
+        }
+
+        return deltaPosition;
+    }
 
     private void Reset()
     {
@@ -153,7 +173,7 @@ public class PlayerController : MonoBehaviour
     // 추가: Vault 애니메이션의 이동량을
     // CharacterController에 적용
     public void ApplyParkourRootMotion(Vector3 deltaPosition)
-    {   
+    {
         if (!IsParkourActive || characterController == null) return;
 
         CollisionFlags flags = characterController.Move(deltaPosition);
@@ -354,6 +374,11 @@ public class PlayerController : MonoBehaviour
         {
             parkourController = GetComponent<ParkourController>();
 
+        }
+
+        if (wallRunDetector == null)
+        {
+            wallRunDetector = GetComponent<WallRunDetector>();
         }
     }
 }

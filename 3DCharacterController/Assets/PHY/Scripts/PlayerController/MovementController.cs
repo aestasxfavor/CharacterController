@@ -43,6 +43,9 @@ public class MovementController : MonoBehaviour
     public float CurrentMoveSpeed { get; private set; }
     public bool IsFallMovementLocked => isFallMovementLocked;
 
+    // 현재 수평 속도 벡터 (Wall Run 시작 판정 등에서 방향 확인용)
+    public Vector3 CurrentHorizontalVelocity => currentHorizontalVelocity;
+
     /// <summary>
     /// 이동 입력 잠금 여부 설정
     /// 잠금 시 현재 수평 속도와 방향을 그대로 유지

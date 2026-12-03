@@ -1,4 +1,3 @@
-
 using UnityEngine;
 
 /// <summary>
@@ -61,6 +60,15 @@ public class PlayerFallState : PlayerBaseState
         if (playerController.ControllerGroundedAfterMove)
         {
             Land();
+            return;
+        }
+
+        // 공중 구간에서 벽 달리기(Wall Run) 진입을 시도한다 (컴포넌트가 없으면 건너뜀)
+        WallRunDetector detector = playerController.WallRunDetector;
+
+        if (detector != null)
+        {
+            detector.TryStartWallRun(playerController, playerStateMachine, "Fall");
         }
     }
 
