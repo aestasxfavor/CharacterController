@@ -16,6 +16,8 @@ using UnityEngine;
 ///        - 속도가 ExitSpeed 아래로 떨어짐 (Loop만, LoopDeceleration으로 서서히 감속)
 ///        - 이동 막힘 (Loop만)
 ///        나간 뒤에는 지면이면 Move / Idle, 공중이면 Fall로 넘어간다.
+///        공중으로 나가면 Fall은 Run_Jump 모션을 쓰고, End 시작 높이 기준 낙하가 하한 이상이면 구르기(Rolling)로 착지한다.
+///        End 클립이 재생되는 동안 이미 지면이 가까워지면(낮은 낙하) End 안에서 바로 구르기로 넘어간다 (TryEnterRolling).
 ///
 /// 루트모션은 달리는 방향 성분만 쓴다 (FilterRootMotion).
 /// 클립의 옆 이동과 높이 변화는 버리고, 벽과의 거리와 높이는 코드가 정한다.
@@ -28,7 +30,7 @@ using UnityEngine;
 /// </summary>
 public class PlayerWallRunState : PlayerParkourState
 {
-    private const string LogTag = "[WallRun diag v10]";
+    private const string LogTag = "[WallRun diag v12]";
 
     private enum Phase { Start, Loop, End }
 
@@ -54,9 +56,9 @@ public class PlayerWallRunState : PlayerParkourState
     private const float WallProbeExtra = 0.3f;
 
     // Loop 중 감속 (m/s^2), 이 속도 아래로 떨어지면 종료
-    private const float LoopDeceleration = 0.8f;
+    private const float LoopDeceleration = 0.3f;
     private const float ExitSpeed = 3.5f;
-
+   
     // 벽 추적에 이 시간 이상 실패하면 벽이 끝난 것으로 본다 (초)
     private const float WallLostTime = 0.12f;
 
@@ -93,6 +95,12 @@ public class PlayerWallRunState : PlayerParkourState
     // 손이 벽에 파묻혀 보이면 키우고(0.12 ~ 0.15), 아직 떠 보이면 줄인다(0.07). 음수 금지. 0이하면 IK를 끈다.
     private const float WallHandDepth = 0.10f;
 
+    // 월런 후 구르기 기준 (튜닝 대상). const라서 파일을 교체하면 이 값으로 덮어쓰인다. PlayerFallState도 이 값을 같이 쓴다.
+    // RollMinDrop : End 시작 높이에서 착지 지면까지 총 낙하가 이 값(m) 이상이면 구르기. 미만이면 일반 착지.
+    // RollStartGroundDistance : 착지 예정 지면까지 이 거리(m) 이하가 되면 구르기를 시작한다 (PlayerJumpState와 같은 값).
+    public const float RollMinDrop = 0.5f;
+    public const float RollStartGroundDistance = 0.75f;
+
     private const float LogInterval = 0.25f;
 
     private readonly WallRunDetector.WallRunHit startHit;
@@ -109,8 +117,12 @@ public class PlayerWallRunState : PlayerParkourState
     private float stallTimer;
     private float nextLogTime;
     private Vector3 startPosition;
+
+    // End 단계가 시작된 순간의 캡슐 발밑 높이. 공중으로 나갈 때 Fall에 넘겨 구르기 낙하 높이의 기준으로 쓴다.
+    private float endStartY;
     private bool endSeen;
     private bool isFinishing;
+    private bool rollDecisionLogged;
 
     // 진단 v4: 뼈별 벽 깊이 (양수 바깥, 음수 안쪽). Loop 구간 최솟값을 따로 모은다.
     private readonly float[] boneDepth = new float[PlayerAnimationController.DiagBoneNames.Length];
@@ -157,6 +169,7 @@ public class PlayerWallRunState : PlayerParkourState
         wallLostTimer = 0f;
         stallTimer = 0f;
         endSeen = false;
+        rollDecisionLogged = false;
         nextLogTime = Time.time;
 
         wallNormal = startHit.Normal;
@@ -376,6 +389,7 @@ public class PlayerWallRunState : PlayerParkourState
         phase = Phase.End;
         endElapsed = 0f;
         endSeen = false;
+        endStartY = playerController.transform.position.y;
 
         // End 동안 기울임과 손 IK를 푼다
         playerController.PlayerAnimationController.ClearWallRunTilt();
@@ -402,6 +416,10 @@ public class PlayerWallRunState : PlayerParkourState
         velocity.y = jump.VerticalVelocity;
 
         playerController.ApplyParkourRootMotion(velocity * dt);
+
+        // End 클립이 재생되는 동안에도 낙하가 진행되므로, 지면이 가까워졌으면 여기서 구르기를 판정한다
+        if (TryEnterRolling())
+            return;
 
         if (anim.IsEnteringOrInWallRunEnd())
             endSeen = true;
@@ -438,6 +456,75 @@ public class PlayerWallRunState : PlayerParkourState
         Finish();
     }
 
+    // ---------- 구르기 ----------
+
+    /// <summary>
+    /// End 단계 중 구르기 판정. PlayerJumpState.TryEnterRolling과 같은 조건으로,
+    /// 착지 예정 지면이 RollStartGroundDistance 안으로 들어왔을 때 한 번 판정한다.
+    /// 총 낙하 = (End 시작 높이 - 현재 높이) + 지면까지 남은 거리.
+    /// </summary>
+    private bool TryEnterRolling()
+    {
+        GroundDetector ground = playerController.GroundDetector;
+        JumpController jump = playerController.JumpController;
+
+        if (jump.VerticalVelocity >= 0f ||
+            !ground.HasGroundHit ||
+            ground.IsGrounded ||
+            !ground.IsWalkableSlope ||
+            ground.DistanceToGround > RollStartGroundDistance)
+        {
+            return false;
+        }
+
+        float currentY = playerController.transform.position.y;
+        float totalDrop = (endStartY - currentY) + ground.DistanceToGround;
+        bool roll = totalDrop >= RollMinDrop;
+
+        if (!rollDecisionLogged)
+        {
+            rollDecisionLogged = true;
+
+            Debug.Log(
+                $"{LogTag} 구르기 판정(End 중) | 총 낙하 {totalDrop:F2}m (하한 {RollMinDrop:F2}) | " +
+                $"지면 거리 {ground.DistanceToGround:F2} | vy {jump.VerticalVelocity:F2} | " +
+                $"endTime {playerController.PlayerAnimationController.WallRunEndNormalizedTime():F2} | " +
+                $"결과 {(roll ? "구르기" : "일반 착지")}");
+        }
+
+        if (!roll) return false;
+
+        EnterRolling();
+        return true;
+    }
+
+    // End 클립을 끊고 구르기로 넘어간다. Finish와 같은 정리를 하고 PlayerRollingState로 전환한다.
+    private void EnterRolling()
+    {
+        isFinishing = true;
+
+        PlayerAnimationController anim = playerController.PlayerAnimationController;
+
+        anim.SetWallRunHold(false);
+        anim.SetPlaybackSpeed(1f);
+
+        // 달리던 속도를 구르기에 인계한다 (구르기는 이 수평 속도를 그대로 유지한다)
+        playerController.MovementController.SetHorizontalVelocity(runDirection * speed);
+
+        if (playerController.WallRunDetector != null)
+        {
+            playerController.WallRunDetector.StartCooldown();
+        }
+
+        Debug.Log(
+            $"{LogTag} End 중 구르기 | t {elapsed:F2} | 속도 {speed:F2} | y {playerController.transform.position.y:F2} | " +
+            $"End 시작 y {endStartY:F2}");
+
+        // MotionState(FallingToRoll)는 PlayerRollingState.Enter가 설정한다
+        playerStateMachine.ChangeState(
+            new PlayerRollingState(playerController, playerStateMachine));
+    }
+
     // ---------- 종료 ----------
 
     private void Finish()
@@ -465,6 +552,7 @@ public class PlayerWallRunState : PlayerParkourState
         Debug.Log(
             $"{LogTag} Finish | t {elapsed:F2} | 이동 {traveled.magnitude:F2}m | " +
             $"종료 speed {speed:F2} | y {playerController.transform.position.y:F2} | " +
+            $"End 시작 y {endStartY:F2} | End 중 낙하 {endStartY - playerController.transform.position.y:F2}m | " +
             $"{anim.BodyHeightLabel(playerController.transform.position.y)} | " +
             $"grounded {playerController.GroundDetector.IsGrounded}");
 
@@ -488,8 +576,9 @@ public class PlayerWallRunState : PlayerParkourState
             return;
         }
 
+        // 공중이면 Fall로 넘긴다. End 시작 높이를 넘겨서 End 동안 떨어진 거리도 낙하 높이에 넣는다.
         playerStateMachine.ChangeState(
-            new PlayerFallState(playerController, playerStateMachine, false));
+            new PlayerFallState(playerController, playerStateMachine, false, true, endStartY));
     }
 
     public override void Exit()
