@@ -58,7 +58,7 @@ public class PlayerWallRunState : PlayerParkourState
     // Loop 중 감속 (m/s^2), 이 속도 아래로 떨어지면 종료
     private const float LoopDeceleration = 0.3f;
     private const float ExitSpeed = 3.5f;
-   
+
     // 벽 추적에 이 시간 이상 실패하면 벽이 끝난 것으로 본다 (초)
     private const float WallLostTime = 0.12f;
 
@@ -143,6 +143,12 @@ public class PlayerWallRunState : PlayerParkourState
 
     // Animator가 Start / End 클립에 있을 때만 루트모션을 받는다 (Loop는 코드 이동)
     public override bool AcceptsRootMotion => rootMotionDrives;
+
+    // 카메라 연출용: 벽이 오른쪽인가
+    public bool IsWallOnRight => startHit.IsRight;
+
+    // 카메라 연출용: Start/Loop 동안만 true. End에 들어가면 카메라 롤을 푼다
+    public bool IsCameraRollActive => !isFinishing && phase != Phase.End;
 
     // 루트모션은 달리는 방향 성분만 쓴다. 옆 이동과 높이 변화는 버린다.
     public override Vector3 FilterRootMotion(Vector3 deltaPosition)

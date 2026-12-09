@@ -54,6 +54,44 @@ public class PlayerController : MonoBehaviour
 
     public Transform CameraTransform => cameraTransform;
 
+    // 카메라 연출용 상태 (읽기 전용). 카메라는 이 값만 보고 프로파일을 고름
+    public PlayerCameraState CameraState
+    {
+        get
+        {
+            PlayerBaseState state = playerStateMachine != null ? playerStateMachine.CurrentState : null;
+
+            switch (state)
+            {
+                case PlayerWallRunState wallRun:
+                    // End 단계는 벽을 떠나는 중이므로 공중 구도로 넘긴다 (롤을 푼다)
+                    return wallRun.IsCameraRollActive ? PlayerCameraState.WallRun : PlayerCameraState.Air;
+                case PlayerSlideState _: return PlayerCameraState.Slide;
+                case PlayerVaultState _: return PlayerCameraState.Vault;
+                case PlayerMantleState _: return PlayerCameraState.Mantle;
+                case PlayerRollingState _: return PlayerCameraState.Rolling;
+                case PlayerJumpState _:
+                case PlayerFallState _: return PlayerCameraState.Air;
+                default: return PlayerCameraState.Ground;
+            }
+        }
+    }
+
+    // 카메라 연출용: 벽 달리기 중 벽의 위치. 오른쪽 +1, 왼쪽 -1, 벽 달리기가 아니면 0
+    public int WallRunSide
+    {
+        get
+        {
+            if (playerStateMachine != null &&
+                playerStateMachine.CurrentState is PlayerWallRunState wallRun)
+            {
+                return wallRun.IsWallOnRight ? 1 : -1;
+            }
+
+            return 0;
+        }
+    }
+
     // 마지막으로 지면에 지지된 이후 경과 시간
     public float UnsupportedTime { get; private set; }
 
