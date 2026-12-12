@@ -30,7 +30,7 @@ public class PlayerMoveState : PlayerBaseState
 
         playerController.InputHandler.ResetSlideInput();
 
-        Debug.Log("move enter");
+        PLog.Log("move enter");
     }
 
     public override void Update()
@@ -56,7 +56,7 @@ public class PlayerMoveState : PlayerBaseState
             if (TryStartParkour())
                 return;
 
-            Debug.Log("move -> jump 전이");
+            PLog.Log("move -> jump 전이");
 
             playerStateMachine.ChangeState(
                 new PlayerJumpState(
@@ -201,6 +201,6 @@ public class PlayerMoveState : PlayerBaseState
 
     public override void Exit()
     {
-        Debug.Log("move exit");
+        PLog.Log("move exit");
     }
 }

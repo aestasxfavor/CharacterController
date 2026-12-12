@@ -1,4 +1,3 @@
-
 using UnityEngine;
 
 /// <summary>
@@ -22,7 +21,7 @@ public class PlayerRollingState : PlayerBaseState
         rollingTimer = 0f;
         hasTouchedGround = false;
 
-        Debug.Log("Rolling Enter");
+        PLog.Log("Rolling Enter");
 
         // 구르기 도중 현재 수평 속도를 유지하고 새 이동 입력을 차단
         playerController.MovementController.SetFallMovementLocked(true);
@@ -67,6 +66,6 @@ public class PlayerRollingState : PlayerBaseState
     {
         // 구르기 종료 후 현재 이동 입력을 다시 반영
         playerController.MovementController.SetFallMovementLocked(false);
-        Debug.Log("Lolling Exit");
+        PLog.Log("Lolling Exit");
     }
 }

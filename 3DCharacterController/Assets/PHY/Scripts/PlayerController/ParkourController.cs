@@ -100,6 +100,8 @@ public class ParkourController : MonoBehaviour
         }
     }
 
+    // PARKOUR_LOG가 없으면 호출과 인자(문자열 생성)가 컴파일에서 사라진다.
+    [System.Diagnostics.Conditional("PARKOUR_LOG")]
     private void Log(string message)
     {
         if (showDebugLog)

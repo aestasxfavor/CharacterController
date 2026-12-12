@@ -66,7 +66,7 @@ public class PlayerJumpState : PlayerBaseState
         {
             // 제자리 점프는 Trigger로 단일 Jump 클립 실행
             // 준비 시간이 지난 후 실제 점프 시작
-            Debug.Log("제자리 점프 Trigger 호출");
+            PLog.Log("제자리 점프 Trigger 호출");
 
             playerController.PlayerAnimationController.TriggerIdleJump();
         }
@@ -214,7 +214,7 @@ public class PlayerJumpState : PlayerBaseState
         // 같은 점프에서 중복 실행 방지
         rollingTriggered = true;
 
-        Debug.Log(
+        PLog.Log(
             $"[Rolling 진입] 높이 차이: {heightDifference:F2}m, " +
             $"지면 거리: {ground.DistanceToGround:F2}m");
 

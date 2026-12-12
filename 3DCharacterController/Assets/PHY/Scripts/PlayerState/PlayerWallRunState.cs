@@ -125,8 +125,8 @@ public class PlayerWallRunState : PlayerParkourState
     private bool rollDecisionLogged;
 
     // 진단 v4: 뼈별 벽 깊이 (양수 바깥, 음수 안쪽). Loop 구간 최솟값을 따로 모은다.
-    private readonly float[] boneDepth = new float[PlayerAnimationController.DiagBoneNames.Length];
-    private readonly float[] boneMinDepth = new float[PlayerAnimationController.DiagBoneNames.Length];
+    private static readonly float[] boneDepth = new float[PlayerAnimationController.DiagBoneNames.Length];
+    private static readonly float[] boneMinDepth = new float[PlayerAnimationController.DiagBoneNames.Length];
     private bool depthValid;
 
     // 이번 프레임에 달리는 방향 이동을 루트모션이 맡는가 (아니면 코드가 맡는다)
@@ -201,7 +201,7 @@ public class PlayerWallRunState : PlayerParkourState
         // 상태 전환 첫 프레임의 루트모션 1회를 버린다
         anim.SkipNextRootMotion = true;
 
-        Debug.Log(
+        PLog.Log(
             $"{LogTag} Enter | 벽 {(startHit.IsRight ? "오른쪽" : "왼쪽")} | " +
             $"normal {wallNormal} | runDir {runDirection} | " +
             $"speed {speed:F2} | y {startPosition.y:F2} | " +
@@ -262,7 +262,7 @@ public class PlayerWallRunState : PlayerParkourState
 
     private void SetPhase(Phase next, string why)
     {
-        Debug.Log($"{LogTag} Phase {phase} -> {next} | t {elapsed:F2} | {why}");
+        PLog.Log($"{LogTag} Phase {phase} -> {next} | t {elapsed:F2} | {why}");
         phase = next;
     }
 
@@ -334,7 +334,7 @@ public class PlayerWallRunState : PlayerParkourState
         {
             nextLogTime = Time.time + LogInterval;
 
-            Debug.Log(
+            PLog.Log(
                 $"{LogTag} {phase} | t {elapsed:F2} | anim {anim.WallRunLabel()} | " +
                 $"drive {(rootMotionDrives ? "root" : "code")} | speed {speed:F2} | " +
                 $"animSpeed {Mathf.Clamp(speed / ClipRunSpeed, MinPlaybackSpeed, MaxPlaybackSpeed):F2} | " +
@@ -385,7 +385,7 @@ public class PlayerWallRunState : PlayerParkourState
 
     private void BeginEnd(string reason)
     {
-        Debug.Log(
+        PLog.Log(
             $"{LogTag} End 시작 | 사유: {reason} | 이전 단계 {phase} | t {elapsed:F2} | " +
             $"speed {speed:F2} | y {playerController.transform.position.y:F2}");
 
@@ -442,7 +442,7 @@ public class PlayerWallRunState : PlayerParkourState
         {
             nextLogTime = Time.time + LogInterval;
 
-            Debug.Log(
+            PLog.Log(
                 $"{LogTag} End | t {endElapsed:F2} | anim {anim.WallRunLabel()} | endTime {endTime:F2} | " +
                 $"drive {(rootMotionDrives ? "root" : "code")} | vy {jump.VerticalVelocity:F2} | " +
                 $"y {playerController.transform.position.y:F2} | " +
@@ -491,7 +491,7 @@ public class PlayerWallRunState : PlayerParkourState
         {
             rollDecisionLogged = true;
 
-            Debug.Log(
+            PLog.Log(
                 $"{LogTag} 구르기 판정(End 중) | 총 낙하 {totalDrop:F2}m (하한 {RollMinDrop:F2}) | " +
                 $"지면 거리 {ground.DistanceToGround:F2} | vy {jump.VerticalVelocity:F2} | " +
                 $"endTime {playerController.PlayerAnimationController.WallRunEndNormalizedTime():F2} | " +
@@ -522,7 +522,7 @@ public class PlayerWallRunState : PlayerParkourState
             playerController.WallRunDetector.StartCooldown();
         }
 
-        Debug.Log(
+        PLog.Log(
             $"{LogTag} End 중 구르기 | t {elapsed:F2} | 속도 {speed:F2} | y {playerController.transform.position.y:F2} | " +
             $"End 시작 y {endStartY:F2}");
 
@@ -555,7 +555,7 @@ public class PlayerWallRunState : PlayerParkourState
 
         Vector3 traveled = playerController.transform.position - startPosition;
 
-        Debug.Log(
+        PLog.Log(
             $"{LogTag} Finish | t {elapsed:F2} | 이동 {traveled.magnitude:F2}m | " +
             $"종료 speed {speed:F2} | y {playerController.transform.position.y:F2} | " +
             $"End 시작 y {endStartY:F2} | End 중 낙하 {endStartY - playerController.transform.position.y:F2}m | " +
@@ -602,6 +602,7 @@ public class PlayerWallRunState : PlayerParkourState
 
     // ---------- 진단 v4 (정리 때 삭제) ----------
 
+    [System.Diagnostics.Conditional("PARKOUR_LOG")]
     private void SampleBoneDepths(PlayerAnimationController anim)
     {
         depthValid = anim.GetBoneWallDepths(wallPoint, wallNormal, boneDepth);
@@ -642,6 +643,7 @@ public class PlayerWallRunState : PlayerParkourState
         return sb.ToString();
     }
 
+    [System.Diagnostics.Conditional("PARKOUR_LOG")]
     private void LogBoneDepths(string label)
     {
         if (!depthValid) return;
@@ -649,12 +651,13 @@ public class PlayerWallRunState : PlayerParkourState
         Vector3 pos = playerController.transform.position;
         float rootDepth = Vector3.Dot(pos - wallPoint, wallNormal);
 
-        Debug.Log(
+        PLog.Log(
             $"{LogTag} 깊이 {label} | {phase} | anim {playerController.PlayerAnimationController.WallRunLabel()} | " +
             $"루트(캡슐 발밑)-벽 {rootDepth:F2} | " +
             $"{playerController.PlayerAnimationController.BodyHeightLabel(pos.y)} | {FormatDepths(boneDepth)}");
     }
 
+    [System.Diagnostics.Conditional("PARKOUR_LOG")]
     private void LogBoneMinDepths()
     {
         bool any = false;
@@ -666,7 +669,7 @@ public class PlayerWallRunState : PlayerParkourState
 
         if (!any) return;
 
-        Debug.Log($"{LogTag} 깊이 Loop 최솟값 (음수=벽 안) | {FormatDepths(boneMinDepth)}");
+        PLog.Log($"{LogTag} 깊이 Loop 최솟값 (음수=벽 안) | {FormatDepths(boneMinDepth)}");
     }
 
     // ---------- 보조 ----------

@@ -26,7 +26,7 @@ public class PlayerStateMachine : MonoBehaviour
             return;
         }
 
-        Debug.Log($"ChangeState: {CurrentState?.GetType().Name} -> {newState.GetType().Name}");
+        PLog.Log($"ChangeState: {CurrentState?.GetType().Name} -> {newState.GetType().Name}");
 
         CurrentState?.Exit();
         CurrentState = newState;

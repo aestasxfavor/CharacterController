@@ -67,7 +67,7 @@ public class PlayerFallState : PlayerBaseState
 
         if (fromWallRun)
         {
-            Debug.Log(
+            PLog.Log(
                 $"{LogTag} Fall 진입(월런) | End 시작 y {wallRunFallStartY:F2} | " +
                 $"현재 y {playerController.transform.position.y:F2} | " +
                 $"vy {playerController.JumpController.VerticalVelocity:F2}");
@@ -135,7 +135,7 @@ public class PlayerFallState : PlayerBaseState
         {
             rollDecisionLogged = true;
 
-            Debug.Log(
+            PLog.Log(
                 $"{LogTag} 구르기 판정 | 총 낙하 {totalDrop:F2}m (하한 {PlayerWallRunState.RollMinDrop:F2}) | " +
                 $"지면 거리 {ground.DistanceToGround:F2} | vy {playerController.JumpController.VerticalVelocity:F2} | " +
                 $"결과 {(roll ? "구르기" : "일반 착지")}");
@@ -160,7 +160,7 @@ public class PlayerFallState : PlayerBaseState
 
         if (fromWallRun)
         {
-            Debug.Log(
+            PLog.Log(
                 $"{LogTag} 일반 착지(월런) | 낙하 {playerController.HighFallDetector.FallDistance:F2}m | " +
                 $"vy {playerController.JumpController.VerticalVelocity:F2}");
         }

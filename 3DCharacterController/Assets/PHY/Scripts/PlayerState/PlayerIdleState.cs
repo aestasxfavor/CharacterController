@@ -18,7 +18,7 @@ public class PlayerIdleState : PlayerBaseState
 
         playerController.InputHandler.ResetSlideInput();
 
-        Debug.Log("idle enter");
+        PLog.Log("idle enter");
     }
 
     public override void Update()
@@ -81,6 +81,6 @@ public class PlayerIdleState : PlayerBaseState
 
     public override void Exit()
     {
-        Debug.Log("idle exit");
+        PLog.Log("idle exit");
     }
 }

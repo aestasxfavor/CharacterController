@@ -1,4 +1,3 @@
-
 using UnityEngine;
 
 public class ParkourDetector : MonoBehaviour
@@ -69,7 +68,7 @@ public class ParkourDetector : MonoBehaviour
 
         if (showDebugLog)
         {
-            Debug.Log(
+            PLog.Log(
                 $"[ParkourDetector] 감지: " + $"{obstacle.name} / {obstacle.Type}");
         }
     }
@@ -87,7 +86,7 @@ public class ParkourDetector : MonoBehaviour
 
         if (showDebugLog)
         {
-            Debug.Log("[ParkourDetector] 파쿠르 장애물 감지 해제");
+            PLog.Log("[ParkourDetector] 파쿠르 장애물 감지 해제");
         }
     }
 

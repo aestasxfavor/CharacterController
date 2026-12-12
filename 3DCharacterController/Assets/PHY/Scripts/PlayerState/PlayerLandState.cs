@@ -27,7 +27,7 @@ public class PlayerLandState : PlayerBaseState
         playerController.PlayerAnimationController.SetLanding(true);
         //playerController.PlayerAnimationController.SetMotion(PlayerMotion.Land);
 
-        Debug.Log("landing enter");
+        PLog.Log("landing enter");
     }
 
     public override void Update()
@@ -60,6 +60,6 @@ public class PlayerLandState : PlayerBaseState
         playerController.PlayerAnimationController.SetLanding(false);
         playerController.PlayerAnimationController.SetAirborne(false);
 
-        Debug.Log("landing exit");
+        PLog.Log("landing exit");
     }
 }

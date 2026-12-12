@@ -141,13 +141,19 @@ public class WallRunDetector : MonoBehaviour
 
         // 이 아래부터는 벽에 닿았는데 조건이 맞지 않을 때만 거부 로그가 나온다
         if (Mathf.Abs(wallHit.normal.y) > maxWallNormalY)
-            return Reject($"경사진 벽 (normal.y {wallHit.normal.y:F2})");
+        {
+            LogReject($"경사진 벽 (normal.y {wallHit.normal.y:F2})");
+            return false;
+        }
 
         Vector3 normal = wallHit.normal;
         normal.y = 0f;
 
         if (normal.sqrMagnitude < 0.01f)
-            return Reject("수평 법선 없음");
+        {
+            LogReject("수평 법선 없음");
+            return false;
+        }
 
         normal.Normalize();
 
@@ -157,12 +163,18 @@ public class WallRunDetector : MonoBehaviour
             playerController.CameraTransform);
 
         if (inputDir.sqrMagnitude < 0.01f)
-            return Reject("이동 입력 없음");
+        {
+            LogReject("이동 입력 없음");
+            return false;
+        }
 
         float toward = Vector3.Dot(inputDir, -normal);
 
         if (toward < inputTowardWallMin)
-            return Reject($"입력이 벽 쪽이 아님 (내적 {toward:F2} < {inputTowardWallMin:F2})");
+        {
+            LogReject($"입력이 벽 쪽이 아님 (내적 {toward:F2} < {inputTowardWallMin:F2})");
+            return false;
+        }
 
         // 4) 벽면 방향 속도
         Vector3 tangent = Vector3.ProjectOnPlane(velocity, normal);
@@ -171,7 +183,10 @@ public class WallRunDetector : MonoBehaviour
         float tangentSpeed = tangent.magnitude;
 
         if (tangentSpeed < minTangentSpeed)
-            return Reject($"벽면 방향 속도 부족 ({tangentSpeed:F2} < {minTangentSpeed:F2})");
+        {
+            LogReject($"벽면 방향 속도 부족 ({tangentSpeed:F2} < {minTangentSpeed:F2})");
+            return false;
+        }
 
         Vector3 runDirection = tangent / tangentSpeed;
         Vector3 runRight = Vector3.Cross(Vector3.up, runDirection);
@@ -227,17 +242,18 @@ public class WallRunDetector : MonoBehaviour
         return found;
     }
 
-    private bool Reject(string reason)
+    // 거부 사유 로그. PARKOUR_LOG가 없으면 호출과 인자(문자열 생성)가 컴파일에서 사라진다.
+    [System.Diagnostics.Conditional("PARKOUR_LOG")]
+    private void LogReject(string reason)
     {
         if (showDebugLog && Time.time >= nextRejectLogTime)
         {
             nextRejectLogTime = Time.time + RejectLogInterval;
             Debug.Log($"{LogTag} 시작 거부: {reason}");
         }
-
-        return false;
     }
 
+    [System.Diagnostics.Conditional("PARKOUR_LOG")]
     private void Log(string message)
     {
         if (showDebugLog)

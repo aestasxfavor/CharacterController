@@ -69,7 +69,7 @@ public class PlayerVaultState : PlayerParkourState
         else
             BeginMotion();
 
-        Debug.Log("[Vault] Enter");
+        PLog.Log("[Vault] Enter");
     }
 
     // ───────────── 정렬 ─────────────
@@ -167,7 +167,7 @@ public class PlayerVaultState : PlayerParkourState
         playerController.PlayerAnimationController.SetMotion(
             PlayerMotion.Vault);
 
-        Debug.Log("[Vault] Motion Start");
+        PLog.Log("[Vault] Motion Start");
     }
 
     public override void Update()
@@ -220,7 +220,7 @@ public class PlayerVaultState : PlayerParkourState
 
         if (!isGrounded)
         {
-            Debug.Log("[Vault] Exit -> Fall");
+            PLog.Log("[Vault] Exit -> Fall");
 
             playerStateMachine.ChangeState(
                 new PlayerFallState(
@@ -249,7 +249,7 @@ public class PlayerVaultState : PlayerParkourState
             playerController.MovementController
                 .SetHorizontalVelocity(forward * speed);
 
-            Debug.Log($"[Vault] Exit -> Move (속도 인계 {speed:F2} m/s)");
+            PLog.Log($"[Vault] Exit -> Move (속도 인계 {speed:F2} m/s)");
 
             playerStateMachine.ChangeState(
                 new PlayerMoveState(
@@ -261,7 +261,7 @@ public class PlayerVaultState : PlayerParkourState
             playerController.MovementController
                 .SetHorizontalVelocity(Vector3.zero);
 
-            Debug.Log("[Vault] Exit -> Idle");
+            PLog.Log("[Vault] Exit -> Idle");
 
             playerStateMachine.ChangeState(
                 new PlayerIdleState(
@@ -277,7 +277,7 @@ public class PlayerVaultState : PlayerParkourState
 
         playerController.PlayerAnimationController.ResetParkourExitWindow();
 
-        Debug.Log("[Vault] Exit");
+        PLog.Log("[Vault] Exit");
     }
 
     private void SetObstacleCollision(bool ignore)
