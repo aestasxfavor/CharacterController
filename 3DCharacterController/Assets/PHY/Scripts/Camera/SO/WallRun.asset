@@ -16,6 +16,10 @@ MonoBehaviour:
   distance: 3
   pivotHeight: 1.4
   shoulderOffset: 0.6
-  roll: 25
+  roll: 10
+  pitchOffset: 0
+  rollPeakTime: 0
+  rollSettleRatio: 0.4
+  rollSettleTime: 0.3
   transitionIn: 0.25
   transitionOut: 0.3

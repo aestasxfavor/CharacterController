@@ -1,4 +1,3 @@
-
 using UnityEngine;
 
 /// <summary>
@@ -27,6 +26,9 @@ public class GroundDetector : MonoBehaviour
 
     [Header("Slope Setting")]
     [SerializeField] private float maxSlopeAngle = 45f;
+
+    // 지면으로 보는 레이어 (발 IK 등 다른 컴포넌트가 같은 레이어로 지면을 찾을 때 쓴다)
+    public LayerMask GroundLayer => groundLayer;
 
     // 감지된 지면의 법선 방향
     public Vector3 GroundNormal { get; private set; } = Vector3.up;

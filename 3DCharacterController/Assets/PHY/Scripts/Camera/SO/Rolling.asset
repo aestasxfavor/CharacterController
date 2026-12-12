@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Rolling
   m_EditorClassIdentifier: Assembly-CSharp::CameraProfile
   verticalFov: 57
-  distance: 3.5
+  distance: 3
   pivotHeight: 1
   shoulderOffset: 0
   roll: 4

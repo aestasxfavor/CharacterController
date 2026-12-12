@@ -1,0 +1,31 @@
+﻿시나리오: baseline
+기록 시각: 20261211_151648
+기록 프레임 수: 14997 (앞 30프레임 제외)
+기록 시간(초): -11.2
+씬: AnimatorTest
+
+Unity: 6000.3.15f1
+에디터 실행: True
+Development Build: True
+스크립팅 백엔드: Mono
+GC 모드: Enabled
+해상도: 1920x1080
+VSync: 0
+Target Frame Rate: -1
+Fixed Timestep: 0.0200
+
+CPU: 11th Gen Intel(R) Core(TM) i5-11400 @ 2.60GHz
+GPU: NVIDIA GeForce RTX 3050
+RAM(MB): 16247
+OS: Windows 10  (10.0.19045) 64bit
+
+카운터 읽기 성공 여부 (False면 해당 열은 0)
+  GC Allocated In Frame: True
+  Main Thread: True
+  Script Update: True
+  Script LateUpdate: True
+
+참고
+  - GC 값은 방금 끝난 프레임의 값이고 그 프레임이 끝난 시점의 상태에 붙인다. 상태가 바뀐 프레임은 (전환 프레임)에 모은다.
+  - GPU 시간은 FrameTimingManager 값이라 프레임 몇 개 늦게 들어오고, 지원하지 않으면 0이다.
+  - Main Thread 시간은 VSync 대기를 포함할 수 있다. 코드 비용은 ScriptUpdate 열이 더 정확하다.

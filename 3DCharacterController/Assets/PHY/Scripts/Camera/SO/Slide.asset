@@ -22,4 +22,4 @@ MonoBehaviour:
   rollSettleRatio: 0.4
   rollSettleTime: 0.3
   transitionIn: 0.12
-  transitionOut: 0.2
+  transitionOut: 0.35

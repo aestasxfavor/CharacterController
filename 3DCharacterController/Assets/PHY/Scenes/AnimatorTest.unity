@@ -1281,13 +1281,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 939000511}
   serializedVersion: 2
-  m_LocalRotation: {x: -0.17364825, y: 0, z: 0, w: 0.9848078}
-  m_LocalPosition: {x: 1, y: 0.5, z: 30}
-  m_LocalScale: {x: 4, y: 1, z: 8}
+  m_LocalRotation: {x: -0.258819, y: 0, z: 0, w: 0.9659259}
+  m_LocalPosition: {x: 1, y: 20.499998, z: 64.64102}
+  m_LocalScale: {x: 4, y: 1, z: 100}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: -20, y: 0, z: 0}
+  m_LocalEulerAnglesHint: {x: -30, y: 0, z: 0}
 --- !u!1 &1011735955
 GameObject:
   m_ObjectHideFlags: 0
@@ -3008,6 +3008,36 @@ MonoBehaviour:
     shoulderOffset: 0.4
     roll: 0
     pitchOffset: 0
+  smoothBlendEnds: 1
+  useAirDistanceCurve: 1
+  airDistanceCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  airReferenceTime: 0.7
+  airCurveLengthScale: 2.5
+  measureAirReference: 1
+  flatLandingTolerance: 0.5
   speedRatioSmoothTime: 0.15
   fallbackMoveSpeed: 7
   speedLayerStartRatio: 1
@@ -8506,6 +8536,7 @@ GameObject:
   - component: {fileID: 8094552779409471194}
   - component: {fileID: 8094552779409471195}
   - component: {fileID: 8094552779409471196}
+  - component: {fileID: 8094552779409471197}
   m_Layer: 6
   m_Name: ParkourPlayer
   m_TagString: Untagged
@@ -8868,7 +8899,7 @@ MonoBehaviour:
   gravityScale: 1.5
   maxFallSpeed: 20
   groundStickVelocity: -0.5
-  showJumpDebug: 1
+  showJumpDebug: 0
 --- !u!4 &4602302409720497806
 Transform:
   m_ObjectHideFlags: 0
@@ -10465,6 +10496,27 @@ MonoBehaviour:
   slideTiltResponse: 12
   slideTiltReleaseResponse: 30
   slideTiltSinkPer30Deg: 0.1
+  slopeFootIK: 1
+  footIKWeight: 1
+  footIKMinSlope: 3
+  footIKFullSlope: 8
+  footAnkleHeight: 0.09
+  footExtraLift: 0.015
+  footMaxOffset: 0.35
+  footOffsetResponse: 25
+  footRotationWeight: 1
+  pelvisDropRatio: 0.5
+  pelvisResponse: 12
+  footIKFadeResponse: 10
+  footRayStartHeight: 0.7
+  footRayLength: 1.5
+  debugFootIK: 0
+  slopeLean: 0
+  uphillLeanPerDegree: 0.5
+  maxLeanForward: 15
+  downhillLeanPerDegree: 0
+  maxLeanBack: 8
+  leanResponse: 8
   SkipNextRootMotion: 0
 --- !u!4 &5724177858280336337
 Transform:
@@ -13098,7 +13150,7 @@ MonoBehaviour:
   obstacleLayer:
     serializedVersion: 2
     m_Bits: 3840
-  showDebugLog: 1
+  showDebugLog: 0
 --- !u!114 &8094552779409471194
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -13132,7 +13184,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ParkourController
   parkourDetector: {fileID: 8094552779409471193}
   conditionChecker: {fileID: 8094552779409471194}
-  showDebugLog: 1
+  showDebugLog: 0
 --- !u!114 &8094552779409471196
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -13154,8 +13206,26 @@ MonoBehaviour:
   minTangentSpeed: 4
   inputTowardWallMin: 0.2
   reattachCooldown: 0.4
-  showDebugLog: 1
-  drawDebugRays: 1
+  showDebugLog: 0
+  drawDebugRays: 0
+--- !u!114 &8094552779409471197
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4301659692598567666}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7df6dd743a6537046ae807b789d3961d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PerfRecorder
+  playerStateMachine: {fileID: 0}
+  toggleKey: 102
+  scenarioName: baseline_repeat
+  warmupFrames: 30
+  maxFrames: 150000
+  readGpuTiming: 0
 --- !u!4 &8127076662007779579
 Transform:
   m_ObjectHideFlags: 0

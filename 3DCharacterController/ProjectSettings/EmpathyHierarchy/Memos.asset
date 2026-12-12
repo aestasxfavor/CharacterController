@@ -86,10 +86,11 @@ MonoBehaviour:
         \uACE0\uAC1C\uB3C4 \uAC19\uC774 \uADF8\uB9CC\uD07C \uAE30\uC6B8\uC5B4\uC11C
         \uBCF4\uAC8C\uB428)\n\uC2AC\uB77C\uC774\uB4DC\n- \uC2AC\uB77C\uC774\uB4DC\uB3C4
         \uBAA8\uC158\uC774 \uB2E4 \uB05D\uB098\uACE0 \uB3CC\uC544\uC62C \uB54C \uD654\uBA74
-        \uC804\uD658\uC774 \uC2A4\uBB34\uC2A4\uD558\uAC8C"
+        \uC804\uD658\uC774 \uC2A4\uBB34\uC2A4\uD558\uAC8C\n\n\n12-10\nVault: 91cm\nMantle:
+        170cm\nSlide: 30\uB3C4(min, max \uB458\uB2E4 30\uB3C4)"
       text2: 
       twoColumns: 0
-      modified: 639324511408625300
+      modified: 639325167201636747
     current: 0
     twoColumns: 0
     text: 

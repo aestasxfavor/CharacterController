@@ -25,6 +25,52 @@ public class PlayerAnimationController : MonoBehaviour
     [Tooltip("경사 30도 기준으로 Hips를 지면 법선 반대 방향(아래)으로 누르는 거리(m). 경사 각도에 비례하며 평지에서는 0이다. 캡슐 형태 때문에 경사에서 몸이 뜨는 만큼을 상쇄한다.")]
     [SerializeField, Min(0f)] private float slideTiltSinkPer30Deg = 0.10f;
 
+    [Header("경사 발 IK (Slope Foot IK)")]
+    [Tooltip("지상 이동(Idle, 걷기, 달리기) 중 경사에서 발을 지면 높이와 각도에 맞춘다. 끄면 기존 동작 그대로다.")]
+    [SerializeField] private bool slopeFootIK = true;
+    [Tooltip("발 IK의 전체 강도. 0 = 끔, 1 = 지면에 완전히 맞춤")]
+    [SerializeField, Range(0f, 1f)] private float footIKWeight = 1f;
+    [Tooltip("지면 경사가 이 각도(도) 이하이면 발 IK를 쓰지 않는다. 평지의 기존 모션을 건드리지 않기 위한 값이다.")]
+    [SerializeField, Min(0f)] private float footIKMinSlope = 3f;
+    [Tooltip("지면 경사가 이 각도(도) 이상이면 발 IK를 100% 적용한다. 최소 각도와 이 각도 사이는 부드럽게 늘어난다.")]
+    [SerializeField, Min(0f)] private float footIKFullSlope = 8f;
+    [Tooltip("발목뼈에서 발바닥까지의 높이(m). 발이 지면에 닿는 순간을 판단하고, 발을 경사에 눕혔을 때 발바닥이 파묻히지 않게 들어 올리는 양을 계산하는 데 쓴다. 경사에서 발이 파묻히면 키우고, 뜨면 줄인다.")]
+    [SerializeField, Min(0f)] private float footAnkleHeight = 0.09f;
+    [Tooltip("발이 지면에 닿은 구간에서 발을 추가로 들어 올리는 높이(m). 경사 각도와 상관없이 적용된다. 발이 살짝 파묻히면 0.01~0.03부터 올려 본다. 발이 뜨면 0으로 낮춘다.")]
+    [SerializeField, Min(0f)] private float footExtraLift = 0.015f;
+    [Tooltip("발을 평지 기준 위치에서 위아래로 옮길 수 있는 최대 거리(m)")]
+    [SerializeField, Min(0f)] private float footMaxOffset = 0.35f;
+    [Tooltip("발 높이와 지면 법선이 따라가는 속도. 클수록 빨리 맞추고 떨림이 늘 수 있다 (1/초)")]
+    [SerializeField, Min(0f)] private float footOffsetResponse = 25f;
+    [Tooltip("발 각도(발바닥을 지면에 눕히기)의 강도. 0 = 높이만 맞춤, 1 = 각도도 맞춤. 발이 지면에 닿은 구간에서만 적용된다.")]
+    [SerializeField, Range(0f, 1f)] private float footRotationWeight = 1f;
+    [Tooltip("골반을 내리는 비율. 뒤쪽 발이 평지 기준보다 낮아질 때 다리가 늘어나는 것을 막는다. 0 = 내리지 않음, 1 = 가장 낮은 발만큼 내림")]
+    [SerializeField, Range(0f, 1f)] private float pelvisDropRatio = 0.5f;
+    [Tooltip("골반이 내려가고 올라오는 속도 (1/초)")]
+    [SerializeField, Min(0f)] private float pelvisResponse = 12f;
+    [Tooltip("발 IK가 켜지고 꺼지는 속도. 점프, 슬라이드 등 다른 동작으로 넘어갈 때 부드럽게 풀리는 속도다 (1/초)")]
+    [SerializeField, Min(0f)] private float footIKFadeResponse = 10f;
+    [Tooltip("발 아래 지면을 찾는 레이를 발목 위 이 높이(m)에서 아래로 쏜다. 루트 기준 높이다.")]
+    [SerializeField, Min(0.1f)] private float footRayStartHeight = 0.7f;
+    [Tooltip("레이 길이(m)")]
+    [SerializeField, Min(0.2f)] private float footRayLength = 1.5f;
+    [Tooltip("켜면 씬 뷰에 발 목표 위치(초록)와 지면 법선(파랑)을 그린다. 평소에는 끈다.")]
+    [SerializeField] private bool debugFootIK;
+
+    [Header("오르막 상체 숙임 (Slope Lean)")]
+    [Tooltip("오르막을 달릴 때 상체를 앞으로 숙인다. 끄면 기존 동작 그대로다.")]
+    [SerializeField] private bool slopeLean = true;
+    [Tooltip("진행 방향 오르막 경사 1도당 숙이는 각도(도). 0.5이면 20도 경사에서 10도 숙인다.")]
+    [SerializeField, Min(0f)] private float uphillLeanPerDegree = 0.5f;
+    [Tooltip("오르막에서 숙이는 최대 각도(도)")]
+    [SerializeField, Min(0f)] private float maxLeanForward = 15f;
+    [Tooltip("진행 방향 내리막 경사 1도당 뒤로 젖히는 각도(도). 기본 0 = 내리막에서는 숙임을 바꾸지 않는다.")]
+    [SerializeField, Min(0f)] private float downhillLeanPerDegree = 0f;
+    [Tooltip("내리막에서 뒤로 젖히는 최대 각도(도)")]
+    [SerializeField, Min(0f)] private float maxLeanBack = 8f;
+    [Tooltip("숙임이 따라가는 속도 (1/초). 클수록 빨리 숙인다.")]
+    [SerializeField, Min(0f)] private float leanResponse = 8f;
+
     private readonly int SpeedHash = Animator.StringToHash("Speed");
     private readonly int YSpeedHash = Animator.StringToHash("YSpeed");
     private readonly int IsAirborneHash = Animator.StringToHash("IsAirborne");
@@ -66,6 +112,27 @@ public class PlayerAnimationController : MonoBehaviour
     private Vector3 wallRunHandWallPoint;
     private Vector3 wallRunHandWallNormal = Vector3.forward;
     private float wallRunHandDepth;
+
+    // 경사 발 IK, 상체 숙임 내부 상태
+    private struct FootIKState
+    {
+        public float offset;       // 평지 기준 위치에서 위아래로 옮길 거리(m, 스무딩 적용)
+        public Vector3 normal;     // 발 아래 지면 법선(스무딩 적용)
+        public bool initialized;
+    }
+
+    // Base Layer의 지상 이동 상태 이름 (Idle, 걷기, 달리기 블렌드 트리)
+    private static readonly int LocomotionStateHash = Animator.StringToHash("Basic(Locomotion)");
+
+    private FootIKState footStateL;
+    private FootIKState footStateR;
+    private float footIKFade;
+    private float pelvisDrop;
+    private float leanCurrent;
+    private Transform spineBone;
+    private Transform chestBone;
+    private Transform upperChestBone;
+    private bool leanBonesCached;
 
     private void Reset()
     {
@@ -393,6 +460,12 @@ public class PlayerAnimationController : MonoBehaviour
     {
         if (animator == null || layerIndex != 0) return;
 
+        ApplyWallRunHandIK();
+        ApplySlopeFootIK();
+    }
+
+    private void ApplyWallRunHandIK()
+    {
         float targetWeight = wallRunHandActive ? 1f : 0f;
         float t = 1f - Mathf.Exp(-WallRunHandIKResponse * Time.deltaTime);
         wallRunHandWeight = Mathf.Lerp(wallRunHandWeight, targetWeight, t);
@@ -468,6 +541,7 @@ public class PlayerAnimationController : MonoBehaviour
         }
 
         ApplyWallRunTilt();
+        ApplyLocomotionLean();
     }
 
     private void ApplyWallRunTilt()
@@ -487,6 +561,203 @@ public class PlayerAnimationController : MonoBehaviour
 
         hipsBone.position = wallRunTiltPivot + q * (hipsBone.position - wallRunTiltPivot);
         hipsBone.rotation = q * hipsBone.rotation;
+    }
+
+    // ---------- 경사 보정 (발 IK, 상체 숙임) ----------
+
+    /// <summary>
+    /// 지면 위 Idle, 걷기, 달리기 상태인가. 슬라이드, 월런, 파쿠르, 공중, 전환 중에는 false.
+    /// 경사 보정은 이때만 켜져서 다른 동작에는 영향을 주지 않는다.
+    /// </summary>
+    private bool IsSlopeLocomotionActive()
+    {
+        if (animator == null || groundDetector == null) return false;
+        if (CurrentMotion != PlayerMotion.Locomotion) return false;
+        if (!groundDetector.IsGrounded) return false;
+        if (playerController != null && playerController.IsParkourActive) return false;
+
+        // 슬라이드 기울임, 월런 기울임과 손 IK가 남아 있는 동안은 쓰지 않는다
+        if (slideTiltActive || Quaternion.Angle(slideTilt, Quaternion.identity) >= 0.05f) return false;
+        if (wallRunTiltTarget > 0f || wallRunTiltCurrent >= 0.05f || wallRunHandActive) return false;
+
+        if (animator.IsInTransition(0)) return false;
+
+        return animator.GetCurrentAnimatorStateInfo(0).shortNameHash == LocomotionStateHash;
+    }
+
+    private void SetFootWeights(float weight)
+    {
+        animator.SetIKPositionWeight(AvatarIKGoal.LeftFoot, weight);
+        animator.SetIKPositionWeight(AvatarIKGoal.RightFoot, weight);
+        animator.SetIKRotationWeight(AvatarIKGoal.LeftFoot, weight);
+        animator.SetIKRotationWeight(AvatarIKGoal.RightFoot, weight);
+    }
+
+    // OnAnimatorIK에서 호출. 발을 지면 높이와 각도에 맞추고 필요하면 골반을 내린다.
+    private void ApplySlopeFootIK()
+    {
+        float dt = Time.deltaTime;
+
+        bool active = slopeFootIK && footIKWeight > 0f && IsSlopeLocomotionActive();
+        float fadeTarget = active ? 1f : 0f;
+
+        footIKFade = Mathf.Lerp(footIKFade, fadeTarget, 1f - Mathf.Exp(-footIKFadeResponse * dt));
+
+        if (footIKFade < 0.005f)
+        {
+            footIKFade = 0f;
+            pelvisDrop = 0f;
+            footStateL.initialized = false;
+            footStateR.initialized = false;
+            SetFootWeights(0f);
+            return;
+        }
+
+        int mask = groundDetector.GroundLayer;
+        float rootSlope = groundDetector.SlopeAngle;
+        float baseWeight = footIKFade * footIKWeight;
+
+        float effectiveL = UpdateFootIK(AvatarIKGoal.LeftFoot, ref footStateL, mask, rootSlope, baseWeight, dt);
+        float effectiveR = UpdateFootIK(AvatarIKGoal.RightFoot, ref footStateR, mask, rootSlope, baseWeight, dt);
+
+        // 평지 기준보다 낮아진 발이 있으면 그만큼(비율) 골반을 내린다
+        float targetDrop = Mathf.Min(0f, Mathf.Min(effectiveL, effectiveR)) * pelvisDropRatio;
+        pelvisDrop = Mathf.Lerp(pelvisDrop, targetDrop, 1f - Mathf.Exp(-pelvisResponse * dt));
+
+        if (pelvisDrop < -0.0005f)
+            animator.bodyPosition += Vector3.up * pelvisDrop;
+    }
+
+    // 발 하나를 처리하고, 실제로 적용된 높이 변화량(m)을 돌려준다.
+    private float UpdateFootIK(AvatarIKGoal goal, ref FootIKState s, int mask, float rootSlope, float baseWeight, float dt)
+    {
+        Vector3 animPos = animator.GetIKPosition(goal);
+        Quaternion animRot = animator.GetIKRotation(goal);
+        float rootY = transform.position.y;
+
+        // 모션은 루트 높이(transform.position.y)를 평지 기준으로 만들어져 있다.
+        // 발 아래 지면이 그보다 얼마나 높은지(낮은지)를 구해 그만큼 발을 옮긴다.
+        Vector3 origin = new Vector3(animPos.x, rootY + footRayStartHeight, animPos.z);
+
+        float targetOffset = 0f;
+        Vector3 targetNormal = Vector3.up;
+
+        if (Physics.Raycast(origin, Vector3.down, out RaycastHit hit, footRayLength, mask, QueryTriggerInteraction.Ignore))
+        {
+            targetOffset = Mathf.Clamp(hit.point.y - rootY, -footMaxOffset, footMaxOffset);
+            targetNormal = hit.normal;
+        }
+
+        if (!s.initialized)
+        {
+            s.offset = targetOffset;
+            s.normal = targetNormal;
+            s.initialized = true;
+        }
+        else
+        {
+            float t = 1f - Mathf.Exp(-footOffsetResponse * dt);
+            s.offset = Mathf.Lerp(s.offset, targetOffset, t);
+            s.normal = Vector3.Slerp(s.normal, targetNormal, t);
+        }
+
+        // 평지에 가까우면 IK를 서서히 끈다 (기존 모션 보존)
+        float footSlope = Vector3.Angle(Vector3.up, s.normal);
+        float slope = Mathf.Max(rootSlope, footSlope);
+        float slopeFactor = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(footIKMinSlope, footIKFullSlope, slope));
+        float weight = baseWeight * slopeFactor;
+
+        // 발이 모션상 땅에 닿은 구간(평지 기준 발바닥 높이가 낮을 때)에서만 발바닥을 지면에 눕힌다
+        float soleHeight = animPos.y - rootY - footAnkleHeight;
+        float planted = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.03f, 0.15f, soleHeight));
+
+        // 발을 경사에 눕히면 발바닥이 발목 아래 지면 쪽으로 파고든다.
+        // 발목에서 지면까지의 수직 거리가 footAnkleHeight / cos(경사각)가 되도록 들어 올린다.
+        float cosSlope = Mathf.Max(0.5f, Vector3.Dot(s.normal, Vector3.up));
+        float tiltLift = footAnkleHeight * (1f / cosSlope - 1f) * footRotationWeight * planted;
+        float extraLift = footExtraLift * planted * slopeFactor;
+
+        Vector3 goalPosition = animPos + Vector3.up * (s.offset + tiltLift + extraLift);
+
+        animator.SetIKPosition(goal, goalPosition);
+        animator.SetIKPositionWeight(goal, weight);
+
+        Quaternion groundRot = Quaternion.FromToRotation(Vector3.up, s.normal) * animRot;
+
+        animator.SetIKRotation(goal, groundRot);
+        animator.SetIKRotationWeight(goal, weight * footRotationWeight * planted);
+
+        if (debugFootIK)
+        {
+            Debug.DrawLine(animPos, goalPosition, Color.green);
+            Debug.DrawRay(goalPosition, s.normal * 0.3f, Color.blue);
+        }
+
+        return s.offset * weight;
+    }
+
+    // LateUpdate에서 호출. 진행 방향 오르막 경사에 따라 척추를 앞으로 숙인다. 루트와 캡슐에는 영향이 없다.
+    private void ApplyLocomotionLean()
+    {
+        float target = 0f;
+
+        if (slopeLean && movementController != null && IsSlopeLocomotionActive())
+        {
+            Vector3 forward = transform.forward;
+            forward.y = 0f;
+
+            if (forward.sqrMagnitude > 0.0001f)
+            {
+                forward.Normalize();
+
+                // 진행 방향 경사각. 오르막 +, 내리막 -
+                float sin = Mathf.Clamp(-Vector3.Dot(forward, groundDetector.GroundNormal), -1f, 1f);
+                float slopeDeg = Mathf.Asin(sin) * Mathf.Rad2Deg;
+
+                float lean = slopeDeg >= 0f
+                    ? slopeDeg * uphillLeanPerDegree
+                    : slopeDeg * downhillLeanPerDegree;
+
+                lean = Mathf.Clamp(lean, -maxLeanBack, maxLeanForward);
+
+                // 거의 서 있거나 천천히 걸을 때는 숙이지 않는다
+                float speedRatio = Mathf.Clamp01(
+                    movementController.CurrentHorizontalSpeed / Mathf.Max(0.01f, movementController.MoveSpeed));
+
+                target = lean * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.2f, 0.7f, speedRatio));
+            }
+        }
+
+        leanCurrent = Mathf.Lerp(leanCurrent, target, 1f - Mathf.Exp(-leanResponse * Time.deltaTime));
+
+        if (Mathf.Abs(leanCurrent) < 0.05f) return;
+
+        if (!leanBonesCached)
+        {
+            spineBone = animator.GetBoneTransform(HumanBodyBones.Spine);
+            chestBone = animator.GetBoneTransform(HumanBodyBones.Chest);
+            upperChestBone = animator.GetBoneTransform(HumanBodyBones.UpperChest);
+            leanBonesCached = true;
+        }
+
+        if (spineBone == null) return;
+
+        // 전체 숙임을 척추 마디에 나눠 준다 (아래 마디부터 누적 회전)
+        float spineShare = 0.4f, chestShare = 0.35f, upperShare = 0.25f;
+
+        if (upperChestBone == null) { chestShare += upperShare; upperShare = 0f; }
+        if (chestBone == null) { spineShare += chestShare; chestShare = 0f; }
+
+        // 캐릭터 오른쪽 축 기준 +각도 = 앞으로 숙임
+        Vector3 axis = transform.right;
+
+        spineBone.rotation = Quaternion.AngleAxis(leanCurrent * spineShare, axis) * spineBone.rotation;
+
+        if (chestBone != null && chestShare > 0f)
+            chestBone.rotation = Quaternion.AngleAxis(leanCurrent * chestShare, axis) * chestBone.rotation;
+
+        if (upperChestBone != null && upperShare > 0f)
+            upperChestBone.rotation = Quaternion.AngleAxis(leanCurrent * upperShare, axis) * upperChestBone.rotation;
     }
 
     public bool IsInSlideStart()

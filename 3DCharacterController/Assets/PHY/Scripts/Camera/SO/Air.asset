@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Air
   m_EditorClassIdentifier: Assembly-CSharp::CameraProfile
   verticalFov: 62
-  distance: 6.5
+  distance: 7
   pivotHeight: 1.4
   shoulderOffset: 0.4
   roll: 0
