@@ -80,8 +80,11 @@ public class PlayerSlideState : PlayerParkourState
     private Vector3 originalCenter;
     private bool capsuleLowered;
     private float stuckTime;
-    private readonly Collider[] overlapBuffer = new Collider[8];
-    private readonly RaycastHit[] lookAheadHits = new RaycastHit[8];
+    // 상태 객체와 함께 매번 새로 만들지 않도록 모든 Slide가 공유한다.
+    // 플레이어는 하나이고 호출 직후 결과를 모두 읽고 버리므로 공유해도 안전하다.
+    // (프로파일링: Move→Slide 576 B 중 계산상 약 480 B가 이 두 배열이다)
+    private static readonly Collider[] overlapBuffer = new Collider[8];
+    private static readonly RaycastHit[] lookAheadHits = new RaycastHit[8];
 
     private bool isFinishing;
 

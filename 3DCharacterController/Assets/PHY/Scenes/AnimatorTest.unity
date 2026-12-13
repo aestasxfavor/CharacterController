@@ -13222,10 +13222,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PerfRecorder
   playerStateMachine: {fileID: 0}
   toggleKey: 102
-  scenarioName: after_fix1
+  scenarioName: after_fix3
   warmupFrames: 30
   maxFrames: 150000
   readGpuTiming: 0
+  disableRenderingDebugger: 1
 --- !u!4 &8127076662007779579
 Transform:
   m_ObjectHideFlags: 0

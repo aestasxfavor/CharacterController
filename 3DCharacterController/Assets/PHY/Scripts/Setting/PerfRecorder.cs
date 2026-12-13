@@ -38,6 +38,10 @@ public class PerfRecorder : MonoBehaviour
     [Tooltip("GPU 프레임 시간(FrameTimingManager)을 읽는다. 에디터에서는 값이 엉뚱하게 나올 수 있고, 이 호출이 할당을 만드는지 확인되지 않아 기본은 끈다. 빌드에서 GPU 시간이 필요할 때만 켠다")]
     [SerializeField] private bool readGpuTiming = false;
 
+    [Header("측정 환경")]
+    [Tooltip("Unity URP의 Rendering Debugger(DebugUpdater)를 끈다. 개발 빌드와 에디터에서만 생성되는 이 오브젝트가 매 프레임 입력을 확인하며 할당을 만들 수 있어, 게임 코드의 할당만 보고 싶을 때 켠다. 켜고 끈 상태는 meta 파일에 기록된다")]
+    [SerializeField] private bool disableRenderingDebugger = true;
+
     private const string TransitionBucket = "(전환 프레임)";
     private const string AllBucket = "ALL";
     private const int ListCapacity = 30000;
@@ -103,6 +107,15 @@ public class PerfRecorder : MonoBehaviour
 
     private void Awake()
     {
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+        // DebugUpdater는 씬 로드 직후(AfterSceneLoad)에 enableRuntimeUI가 true일 때만 만들어진다.
+        // Awake는 그보다 먼저 실행되므로 여기서 미리 꺼 둔다. (이 설정이 실제로 생성을 막는지는 측정으로 확인한다)
+        if (disableRenderingDebugger)
+        {
+            UnityEngine.Rendering.DebugManager.instance.enableRuntimeUI = false;
+        }
+#endif
+
         if (playerStateMachine == null)
         {
             playerStateMachine = GetComponent<PlayerStateMachine>();
@@ -503,6 +516,7 @@ public class PerfRecorder : MonoBehaviour
         sb.Append("  - GC 값은 방금 끝난 프레임의 값이고 그 프레임이 끝난 시점의 상태에 붙인다. 상태가 바뀐 프레임은 (전환 프레임)에 모은다.\r\n");
         sb.Append("  - GPU 시간은 Read Gpu Timing을 켰을 때만 기록한다 (꺼져 있으면 0). 프레임 몇 개 늦게 들어오고 에디터에서는 신뢰하기 어렵다.\r\n");
         sb.Append("Read Gpu Timing: ").Append(readGpuTiming).Append("\r\n");
+        sb.Append("Rendering Debugger 끔 (Awake에서 enableRuntimeUI=false): ").Append(disableRenderingDebugger).Append("\r\n");
         sb.Append("  - Main Thread 시간은 VSync 대기를 포함할 수 있다. 코드 비용은 ScriptUpdate 열이 더 정확하다.\r\n");
 
         return sb.ToString();
