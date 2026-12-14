@@ -219,9 +219,7 @@ public class PlayerJumpState : PlayerBaseState
             $"지면 거리: {ground.DistanceToGround:F2}m");
 
         playerStateMachine.ChangeState(
-            new PlayerRollingState(
-                playerController,
-                playerStateMachine));
+            playerStateMachine.RollingState);
 
         return true;
     }
@@ -241,16 +239,12 @@ public class PlayerJumpState : PlayerBaseState
         if (playerController.InputHandler.Movement.sqrMagnitude > 0.01f)
         {
             playerStateMachine.ChangeState(
-                new PlayerMoveState(
-                    playerController,
-                    playerStateMachine));
+                playerStateMachine.MoveState);
         }
         else
         {
             playerStateMachine.ChangeState(
-                new PlayerIdleState(
-                    playerController,
-                    playerStateMachine));
+                playerStateMachine.IdleState);
         }
     }
 

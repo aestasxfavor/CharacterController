@@ -257,9 +257,7 @@ public class PlayerMantleState : PlayerParkourState
                 .SetHorizontalVelocity(forward * speed);
 
             playerStateMachine.ChangeState(
-                new PlayerMoveState(
-                    playerController,
-                    playerStateMachine));
+                playerStateMachine.MoveState);
         }
         else
         {
@@ -267,9 +265,7 @@ public class PlayerMantleState : PlayerParkourState
                 .SetHorizontalVelocity(Vector3.zero);
 
             playerStateMachine.ChangeState(
-                new PlayerIdleState(
-                    playerController,
-                    playerStateMachine));
+                playerStateMachine.IdleState);
         }
     }
 

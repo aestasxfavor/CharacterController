@@ -153,10 +153,8 @@ public class PlayerController : MonoBehaviour
 
         if (playerStateMachine != null)
         {
-            playerStateMachine.ChangeState(
-                new PlayerIdleState(
-                    this,
-                    playerStateMachine));
+            playerStateMachine.Init(this);
+            playerStateMachine.ChangeState(playerStateMachine.IdleState);
         }
     }
 

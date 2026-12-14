@@ -252,9 +252,7 @@ public class PlayerVaultState : PlayerParkourState
             PLog.Log($"[Vault] Exit -> Move (속도 인계 {speed:F2} m/s)");
 
             playerStateMachine.ChangeState(
-                new PlayerMoveState(
-                    playerController,
-                    playerStateMachine));
+                playerStateMachine.MoveState);
         }
         else
         {
@@ -264,9 +262,7 @@ public class PlayerVaultState : PlayerParkourState
             PLog.Log("[Vault] Exit -> Idle");
 
             playerStateMachine.ChangeState(
-                new PlayerIdleState(
-                    playerController,
-                    playerStateMachine));
+                playerStateMachine.IdleState);
         }
     }
 

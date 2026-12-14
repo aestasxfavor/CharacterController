@@ -146,7 +146,7 @@ public class PlayerFallState : PlayerBaseState
         playerController.HighFallDetector.ResetFall();
 
         playerStateMachine.ChangeState(
-            new PlayerRollingState(playerController, playerStateMachine));
+            playerStateMachine.RollingState);
 
         return true;
     }
@@ -181,12 +181,12 @@ public class PlayerFallState : PlayerBaseState
         if (playerController.InputHandler.Movement.sqrMagnitude > 0.01f)
         {
             playerStateMachine.ChangeState(
-                new PlayerMoveState(playerController, playerStateMachine));
+                playerStateMachine.MoveState);
         }
         else
         {
             playerStateMachine.ChangeState(
-                new PlayerIdleState(playerController, playerStateMachine));
+                playerStateMachine.IdleState);
         }
     }
 

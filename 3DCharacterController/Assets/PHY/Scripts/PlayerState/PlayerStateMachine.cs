@@ -12,6 +12,55 @@ public class PlayerStateMachine : MonoBehaviour
     public PlayerBaseState CurrentState { get; private set; }
 
     /// <summary>
+    /// 재사용하는 Idle 상태. 상태 전환마다 new로 만들지 않고 이 인스턴스를 쓴다. (GC 최적화 A 단계)
+    /// 인스턴스 필드가 없어서 이전 값이 남지 않는다.
+    /// </summary>
+    public PlayerIdleState IdleState { get; private set; }
+
+    /// <summary>
+    /// 재사용하는 Move 상태. 인스턴스 필드가 없어서 이전 값이 남지 않는다.
+    /// </summary>
+    public PlayerMoveState MoveState { get; private set; }
+
+    /// <summary>
+    /// 재사용하는 이동 점프 상태 (usePreJump = false). Move에서 점프할 때와 Idle에서 이동 입력이 있을 때 쓴다.
+    /// 필드는 모두 Enter에서 다시 초기화된다.
+    /// </summary>
+    public PlayerJumpState JumpState { get; private set; }
+
+    /// <summary>
+    /// 재사용하는 제자리 점프 상태 (usePreJump = true). Idle에서 이동 입력 없이 점프할 때 쓴다.
+    /// </summary>
+    public PlayerJumpState IdleJumpState { get; private set; }
+
+    /// <summary>
+    /// 재사용하는 Rolling 상태. 필드(rollingTimer, hasTouchedGround)는 Enter에서 다시 초기화된다.
+    /// </summary>
+    public PlayerRollingState RollingState { get; private set; }
+
+    /// <summary>
+    /// 재사용하는 Slide 상태. 필드는 Enter에서 다시 초기화하고,
+    /// 캡슐 상태(capsuleLowered)는 Exit의 RestoreCapsule이 항상 false로 돌려놓는다.
+    /// </summary>
+    public PlayerSlideState SlideState { get; private set; }
+
+    /// <summary>
+    /// 재사용 상태를 한 번만 만든다. PlayerController.Start가 첫 ChangeState 전에 호출한다.
+    /// 이미 만들었으면 아무것도 하지 않는다.
+    /// </summary>
+    public void Init(PlayerController playerController)
+    {
+        if (IdleState != null) return;
+
+        IdleState = new PlayerIdleState(playerController, this);
+        MoveState = new PlayerMoveState(playerController, this);
+        JumpState = new PlayerJumpState(playerController, this, false);
+        IdleJumpState = new PlayerJumpState(playerController, this, true);
+        RollingState = new PlayerRollingState(playerController, this);
+        SlideState = new PlayerSlideState(playerController, this);
+    }
+
+    /// <summary>
     /// 현재 상태를 종료하고 새 상태로 전환
     /// 같은 상태로의 반복 전환은 방지
     /// </summary>

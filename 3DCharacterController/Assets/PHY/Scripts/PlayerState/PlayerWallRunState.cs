@@ -528,7 +528,7 @@ public class PlayerWallRunState : PlayerParkourState
 
         // MotionState(FallingToRoll)는 PlayerRollingState.Enter가 설정한다
         playerStateMachine.ChangeState(
-            new PlayerRollingState(playerController, playerStateMachine));
+            playerStateMachine.RollingState);
     }
 
     // ---------- 종료 ----------
@@ -571,12 +571,12 @@ public class PlayerWallRunState : PlayerParkourState
             if (playerController.InputHandler.Movement.sqrMagnitude > 0.01f)
             {
                 playerStateMachine.ChangeState(
-                    new PlayerMoveState(playerController, playerStateMachine));
+                    playerStateMachine.MoveState);
             }
             else
             {
                 playerStateMachine.ChangeState(
-                    new PlayerIdleState(playerController, playerStateMachine));
+                    playerStateMachine.IdleState);
             }
 
             return;

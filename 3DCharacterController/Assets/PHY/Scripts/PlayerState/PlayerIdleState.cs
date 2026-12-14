@@ -50,10 +50,9 @@ public class PlayerIdleState : PlayerBaseState
                 playerController.InputHandler.Movement.sqrMagnitude > 0.01f;
 
             playerStateMachine.ChangeState(
-                new PlayerJumpState(
-                    playerController,
-                    playerStateMachine,
-                    !hasMoveInput));
+                hasMoveInput
+                    ? playerStateMachine.JumpState
+                    : playerStateMachine.IdleJumpState);
 
             return;
         }
@@ -61,9 +60,7 @@ public class PlayerIdleState : PlayerBaseState
         if (playerController.InputHandler.Movement.sqrMagnitude > 0.01f)
         {
             playerStateMachine.ChangeState(
-                new PlayerMoveState(
-                    playerController,
-                    playerStateMachine));
+                playerStateMachine.MoveState);
             return;
         }
     }

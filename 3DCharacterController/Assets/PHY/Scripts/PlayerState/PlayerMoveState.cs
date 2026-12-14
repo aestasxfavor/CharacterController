@@ -58,11 +58,7 @@ public class PlayerMoveState : PlayerBaseState
 
             PLog.Log("move -> jump ÀüÀÌ");
 
-            playerStateMachine.ChangeState(
-                new PlayerJumpState(
-                    playerController,
-                    playerStateMachine,
-                    false));
+            playerStateMachine.ChangeState(playerStateMachine.JumpState);
             return;
         }
 
@@ -71,9 +67,7 @@ public class PlayerMoveState : PlayerBaseState
         if (playerController.InputHandler.Movement.sqrMagnitude <= 0.01f)
         {
             playerStateMachine.ChangeState(
-                new PlayerIdleState(
-                    playerController,
-                    playerStateMachine));
+                playerStateMachine.IdleState);
             return;
         }
     }
@@ -107,9 +101,7 @@ public class PlayerMoveState : PlayerBaseState
             return false;
 
         playerStateMachine.ChangeState(
-            new PlayerSlideState(
-                playerController,
-                playerStateMachine));
+            playerStateMachine.SlideState);
 
         return true;
     }
@@ -151,9 +143,7 @@ public class PlayerMoveState : PlayerBaseState
         input.ResetSlideInput();
 
         playerStateMachine.ChangeState(
-            new PlayerSlideState(
-                playerController,
-                playerStateMachine));
+            playerStateMachine.SlideState);
 
         return true;
     }

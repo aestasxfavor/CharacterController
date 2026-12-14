@@ -600,9 +600,7 @@ public class PlayerSlideState : PlayerParkourState
                 .SetHorizontalVelocity(forward * playerController.MovementController.MoveSpeed);
 
             playerStateMachine.ChangeState(
-                new PlayerMoveState(
-                    playerController,
-                    playerStateMachine));
+                playerStateMachine.MoveState);
         }
         else
         {
@@ -610,9 +608,7 @@ public class PlayerSlideState : PlayerParkourState
                 .SetHorizontalVelocity(Vector3.zero);
 
             playerStateMachine.ChangeState(
-                new PlayerIdleState(
-                    playerController,
-                    playerStateMachine));
+                playerStateMachine.IdleState);
         }
     }
 
