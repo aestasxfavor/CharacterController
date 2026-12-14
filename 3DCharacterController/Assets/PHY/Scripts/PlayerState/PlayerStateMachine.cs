@@ -45,6 +45,33 @@ public class PlayerStateMachine : MonoBehaviour
     public PlayerSlideState SlideState { get; private set; }
 
     /// <summary>
+    /// 재사용하는 일반 낙하 상태 (fromJump = false, fromWallRun = false).
+    /// 필드(landingDone, fallTimer, rollDecisionLogged)는 Enter에서 다시 초기화된다.
+    /// </summary>
+    public PlayerFallState FallState { get; private set; }
+
+    /// <summary>
+    /// 재사용하는 월런 후 낙하 상태 (fromWallRun = true).
+    /// End 시작 높이는 전환 직전에 SetWallRunFallStartY로 넣는다.
+    /// </summary>
+    public PlayerFallState WallRunFallState { get; private set; }
+
+    /// <summary>
+    /// 재사용하는 Vault 상태. 장애물은 ParkourController가 전환 직전에 SetObstacle로 넣는다.
+    /// </summary>
+    public PlayerVaultState VaultState { get; private set; }
+
+    /// <summary>
+    /// 재사용하는 Mantle 상태. 장애물은 ParkourController가 전환 직전에 SetObstacle로 넣는다.
+    /// </summary>
+    public PlayerMantleState MantleState { get; private set; }
+
+    /// <summary>
+    /// 재사용하는 WallRun 상태. 시작 판정 결과(WallRunHit)는 WallRunDetector가 전환 직전에 SetStartHit으로 넣는다.
+    /// </summary>
+    public PlayerWallRunState WallRunState { get; private set; }
+
+    /// <summary>
     /// 재사용 상태를 한 번만 만든다. PlayerController.Start가 첫 ChangeState 전에 호출한다.
     /// 이미 만들었으면 아무것도 하지 않는다.
     /// </summary>
@@ -58,6 +85,11 @@ public class PlayerStateMachine : MonoBehaviour
         IdleJumpState = new PlayerJumpState(playerController, this, true);
         RollingState = new PlayerRollingState(playerController, this);
         SlideState = new PlayerSlideState(playerController, this);
+        FallState = new PlayerFallState(playerController, this, false);
+        WallRunFallState = new PlayerFallState(playerController, this, false, true, 0f);
+        VaultState = new PlayerVaultState(playerController, this, null);
+        MantleState = new PlayerMantleState(playerController, this, null);
+        WallRunState = new PlayerWallRunState(playerController, this, default);
     }
 
     /// <summary>

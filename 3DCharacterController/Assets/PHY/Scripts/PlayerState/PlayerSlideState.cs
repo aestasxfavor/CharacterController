@@ -338,10 +338,7 @@ public class PlayerSlideState : PlayerParkourState
         playerController.MovementController.SetHorizontalVelocity(forward * speed);
 
         playerStateMachine.ChangeState(
-            new PlayerFallState(
-                playerController,
-                playerStateMachine,
-                false));
+            playerStateMachine.FallState);
 
         return true;
     }
@@ -579,10 +576,7 @@ public class PlayerSlideState : PlayerParkourState
         if (!isGrounded)
         {
             playerStateMachine.ChangeState(
-                new PlayerFallState(
-                    playerController,
-                    playerStateMachine,
-                    false));
+                playerStateMachine.FallState);
 
             return;
         }

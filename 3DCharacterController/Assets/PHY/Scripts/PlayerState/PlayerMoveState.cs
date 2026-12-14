@@ -37,7 +37,7 @@ public class PlayerMoveState : PlayerBaseState
     {
         if (playerController.ShouldStartFalling)
         {
-            playerStateMachine.ChangeState(new PlayerFallState(playerController, playerStateMachine, false));
+            playerStateMachine.ChangeState(playerStateMachine.FallState);
             return;
         }
 

@@ -90,10 +90,14 @@ public class ParkourController : MonoBehaviour
         switch (obstacle.Type)
         {
             case ParkourType.Vault:
-                return new PlayerVaultState(playerController, playerStateMachine, obstacle);
+                PlayerVaultState vault = playerStateMachine.VaultState;
+                vault.SetObstacle(obstacle);
+                return vault;
 
             case ParkourType.Mantle:
-                return new PlayerMantleState(playerController, playerStateMachine, obstacle);
+                PlayerMantleState mantle = playerStateMachine.MantleState;
+                mantle.SetObstacle(obstacle);
+                return mantle;
 
             default:
                 return null;

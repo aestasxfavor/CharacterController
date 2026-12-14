@@ -94,8 +94,9 @@ public class WallRunDetector : MonoBehaviour
             $"속도 {hit.TangentSpeed:F2}m/s, " +
             $"거리 {hit.Distance:F2}m");
 
-        playerStateMachine.ChangeState(
-            new PlayerWallRunState(playerController, playerStateMachine, hit));
+        PlayerWallRunState wallRun = playerStateMachine.WallRunState;
+        wallRun.SetStartHit(hit);
+        playerStateMachine.ChangeState(wallRun);
 
         return true;
     }

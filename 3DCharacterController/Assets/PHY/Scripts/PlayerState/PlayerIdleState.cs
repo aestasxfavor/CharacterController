@@ -26,10 +26,7 @@ public class PlayerIdleState : PlayerBaseState
         if (playerController.ShouldStartFalling)
         {
             playerStateMachine.ChangeState(
-                new PlayerFallState(
-                    playerController,
-                    playerStateMachine,
-                    false));
+                playerStateMachine.FallState);
             return;
         }
 

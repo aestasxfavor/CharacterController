@@ -25,7 +25,8 @@ public class PlayerFallState : PlayerBaseState
 
     // 월런에서 넘어왔는가, 그리고 월런 End 시작 높이 (캡슐 발밑 y)
     private readonly bool fromWallRun;
-    private readonly float wallRunFallStartY;
+    // 재사용 인스턴스에서 전환 직전에 SetWallRunFallStartY로 바꾼다 (월런 낙하용에서만 쓴다)
+    private float wallRunFallStartY;
 
     private bool rollDecisionLogged;
 
@@ -41,6 +42,14 @@ public class PlayerFallState : PlayerBaseState
         fromJump = _fromJump;
         fromWallRun = _fromWallRun;
         wallRunFallStartY = _wallRunFallStartY;
+    }
+
+    /// <summary>
+    /// 월런 End 시작 높이를 넣는다. PlayerWallRunState가 낙하로 넘기기 직전에 호출한다.
+    /// </summary>
+    public void SetWallRunFallStartY(float value)
+    {
+        wallRunFallStartY = value;
     }
 
     public override void Enter()

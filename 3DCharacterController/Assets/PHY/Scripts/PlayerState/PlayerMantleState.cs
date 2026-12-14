@@ -33,7 +33,7 @@ public class PlayerMantleState : PlayerParkourState
     private Phase phase;
     private bool isFinishing;
 
-    private readonly ParkourObstacle obstacle;
+    private ParkourObstacle obstacle;
     private bool collisionIgnored;
 
     private Vector3 alignStartPos;
@@ -52,6 +52,16 @@ public class PlayerMantleState : PlayerParkourState
         : base(_playerController, _playerStateMachine)
     {
         obstacle = _obstacle;
+    }
+
+    /// <summary>
+    /// 장애물을 넣는다. ParkourController가 Mantle 전환 직전에 호출한다.
+    /// 이전 Mantle의 Exit(충돌 복구)가 끝난 뒤, 이 상태가 현재 상태가 아닐 때만 불러야 한다.
+    /// (Idle / Move에서만 파쿠르를 시작하므로 지금 구조에서는 항상 그렇다.)
+    /// </summary>
+    public void SetObstacle(ParkourObstacle value)
+    {
+        obstacle = value;
     }
 
     public override void Enter()
@@ -229,10 +239,7 @@ public class PlayerMantleState : PlayerParkourState
         if (!isGrounded)
         {
             playerStateMachine.ChangeState(
-                new PlayerFallState(
-                    playerController,
-                    playerStateMachine,
-                    false));
+                playerStateMachine.FallState);
 
             return;
         }

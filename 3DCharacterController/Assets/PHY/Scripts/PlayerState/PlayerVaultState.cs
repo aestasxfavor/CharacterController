@@ -31,7 +31,7 @@ public class PlayerVaultState : PlayerParkourState
 
     // ParkourController가 판정 시점의 장애물을 넘겨준다
     // (Vault 도중 트리거를 벗어나도 유지됨)
-    private readonly ParkourObstacle obstacle;
+    private ParkourObstacle obstacle;
     private bool collisionIgnored;
 
     private Vector3 alignStartPos;
@@ -51,6 +51,16 @@ public class PlayerVaultState : PlayerParkourState
         : base(_playerController, _playerStateMachine)
     {
         obstacle = _obstacle;
+    }
+
+    /// <summary>
+    /// 장애물을 넣는다. ParkourController가 Vault 전환 직전에 호출한다.
+    /// 이전 Vault의 Exit(충돌 복구)가 끝난 뒤, 이 상태가 현재 상태가 아닐 때만 불러야 한다.
+    /// (Idle / Move에서만 파쿠르를 시작하므로 지금 구조에서는 항상 그렇다.)
+    /// </summary>
+    public void SetObstacle(ParkourObstacle value)
+    {
+        obstacle = value;
     }
 
     public override void Enter()
@@ -223,10 +233,7 @@ public class PlayerVaultState : PlayerParkourState
             PLog.Log("[Vault] Exit -> Fall");
 
             playerStateMachine.ChangeState(
-                new PlayerFallState(
-                    playerController,
-                    playerStateMachine,
-                    false));
+                playerStateMachine.FallState);
 
             return;
         }

@@ -103,7 +103,7 @@ public class PlayerWallRunState : PlayerParkourState
 
     private const float LogInterval = 0.25f;
 
-    private readonly WallRunDetector.WallRunHit startHit;
+    private WallRunDetector.WallRunHit startHit;
 
     private Phase phase;
     private Vector3 wallNormal;
@@ -141,6 +141,15 @@ public class PlayerWallRunState : PlayerParkourState
         startHit = _startHit;
     }
 
+    /// <summary>
+    /// 시작 판정 결과를 넣는다. WallRunDetector가 월런 전환 직전에 호출한다.
+    /// 이 상태가 현재 상태가 아닐 때만 불러야 한다 (Jump / Fall에서만 시작하므로 지금 구조에서는 항상 그렇다).
+    /// </summary>
+    public void SetStartHit(WallRunDetector.WallRunHit hit)
+    {
+        startHit = hit;
+    }
+
     // Animator가 Start / End 클립에 있을 때만 루트모션을 받는다 (Loop는 코드 이동)
     public override bool AcceptsRootMotion => rootMotionDrives;
 
@@ -175,6 +184,7 @@ public class PlayerWallRunState : PlayerParkourState
         wallLostTimer = 0f;
         stallTimer = 0f;
         endSeen = false;
+        endStartY = 0f;
         rollDecisionLogged = false;
         nextLogTime = Time.time;
 
@@ -583,8 +593,9 @@ public class PlayerWallRunState : PlayerParkourState
         }
 
         // 공중이면 Fall로 넘긴다. End 시작 높이를 넘겨서 End 동안 떨어진 거리도 낙하 높이에 넣는다.
-        playerStateMachine.ChangeState(
-            new PlayerFallState(playerController, playerStateMachine, false, true, endStartY));
+        PlayerFallState wallRunFall = playerStateMachine.WallRunFallState;
+        wallRunFall.SetWallRunFallStartY(endStartY);
+        playerStateMachine.ChangeState(wallRunFall);
     }
 
     public override void Exit()
